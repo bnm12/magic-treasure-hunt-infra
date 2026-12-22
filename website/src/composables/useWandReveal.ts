@@ -1,4 +1,4 @@
-import { ref, watch, onBeforeUnmount } from "vue";
+import { getCurrentScope, onScopeDispose, ref, watch } from "vue";
 import type { Ref } from "vue";
 
 export interface WandRevealState {
@@ -6,12 +6,21 @@ export interface WandRevealState {
   showScannedView: Ref<boolean>;
 }
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
 /**
  * Manages the wand-scan reveal animation.
  *
  * When `hasWand` transitions from false to true, a 900ms animation plays
  * (scanRevealActive = true), after which the full scanned view is shown
- * (showScannedView = true). When `hasWand` goes back to false, both reset.
+ * (showScannedView = true). Under `prefers-reduced-motion: reduce`, the
+ * scanned view is shown immediately. When `hasWand` goes back to false, both reset.
  *
  * @param hasWand - A reactive boolean indicating whether a wand has been scanned.
  */
@@ -29,6 +38,12 @@ export function useWandReveal(hasWand: Ref<boolean>): WandRevealState {
       return;
     }
 
+    if (prefersReducedMotion()) {
+      scanRevealActive.value = false;
+      showScannedView.value = true;
+      return;
+    }
+
     scanRevealActive.value = true;
     showScannedView.value = false;
     revealTimer = setTimeout(() => {
@@ -37,9 +52,11 @@ export function useWandReveal(hasWand: Ref<boolean>): WandRevealState {
     }, 900);
   });
 
-  onBeforeUnmount(() => {
-    clearTimeout(revealTimer);
-  });
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      clearTimeout(revealTimer);
+    });
+  }
 
   return { scanRevealActive, showScannedView };
 }

@@ -251,16 +251,6 @@ watch(receivedText, () => {
   gap: 1rem;
 }
 
-.primary-btn {
-  width: 100%;
-  justify-content: center;
-  font-size: 1.1rem;
-  padding: 1rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .bluetooth-btn {
   background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
   color: white;
@@ -350,15 +340,10 @@ watch(receivedText, () => {
 }
 
 .form-group {
-  display: flex;
-  flex-direction: column;
   gap: 0.75rem;
 }
 
 .form-group label {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--text-h);
   text-transform: uppercase;
   letter-spacing: 1px;
 }
@@ -418,9 +403,6 @@ watch(receivedText, () => {
 }
 
 .validation-error {
-  color: var(--danger);
-  font-size: 0.85rem;
   margin-top: 1rem;
-  text-align: center;
 }
 </style>

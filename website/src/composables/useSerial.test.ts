@@ -33,17 +33,30 @@ class FakeSerialPort {
     getReader: () => this.reader,
   } as unknown as ReadableStream<Uint8Array>;
   readonly writable = {} as WritableStream<Uint8Array>;
+  isOpen = false;
+  openError: unknown;
   closeCount = 0;
+  setSignalsCount = 0;
 
   getInfo(): SerialPortInfo {
     return {};
   }
 
-  async open(): Promise<void> {}
+  async open(): Promise<void> {
+    if (this.openError !== undefined) throw this.openError;
+    this.isOpen = true;
+  }
 
-  async setSignals(): Promise<void> {}
+  async setSignals(): Promise<void> {
+    if (!this.isOpen) throw new Error("Port is closed.");
+    this.setSignalsCount += 1;
+  }
 
   async close(): Promise<void> {
+    if (!this.isOpen) {
+      throw new DOMException("The port is already closed.", "InvalidStateError");
+    }
+    this.isOpen = false;
     this.closeCount += 1;
   }
 
@@ -94,5 +107,70 @@ describe("createSerialChannel", () => {
 
     secondPort.reader.finish();
     await Promise.resolve();
+  });
+
+  it("does not call close on an unopened port when open() fails", async () => {
+    const badPort = new FakeSerialPort();
+    badPort.openError = new Error("Port is busy");
+    vi.stubGlobal("navigator", {
+      serial: {
+        requestPort: vi.fn(async () => badPort),
+      },
+    });
+
+    const channel = createSerialChannel();
+    await expect(channel.connect()).rejects.toThrow(/^Port is busy$/);
+    expect(badPort.closeCount).toBe(0);
+    expect(badPort.ondisconnect).toBeNull();
+    await expect(channel.write(new Uint8Array([1]))).rejects.toThrow("not writable");
+  });
+
+  it("aborts RTS reset cleanly if close() is called during connect()", async () => {
+    vi.useFakeTimers();
+    const port = new FakeSerialPort();
+    vi.stubGlobal("navigator", {
+      serial: {
+        requestPort: vi.fn(async () => port),
+      },
+    });
+
+    const channel = createSerialChannel();
+    const connecting = channel.connect();
+    await vi.advanceTimersByTimeAsync(10);
+
+    await channel.close();
+    await vi.runAllTimersAsync();
+    await connecting;
+
+    expect(port.closeCount).toBe(1);
+    expect(port.setSignalsCount).toBe(1);
+    await expect(channel.write(new Uint8Array([1]))).rejects.toThrow("not writable");
+  });
+
+  it("leaves state clean when requestPort() is refused after a previous connection", async () => {
+    vi.useFakeTimers();
+    const firstPort = new FakeSerialPort();
+    const thirdPort = new FakeSerialPort();
+    const requestPort = vi
+      .fn()
+      .mockResolvedValueOnce(firstPort)
+      .mockRejectedValueOnce(new DOMException("No port selected", "NotFoundError"))
+      .mockResolvedValueOnce(thirdPort);
+    vi.stubGlobal("navigator", { serial: { requestPort } });
+
+    const channel = createSerialChannel();
+    const onDisconnect = vi.fn();
+    channel.onDisconnect(onDisconnect);
+
+    await connectPort(channel);
+    await expect(channel.connect()).rejects.toThrow("No port selected");
+
+    expect(firstPort.closeCount).toBe(1);
+    expect(onDisconnect).not.toHaveBeenCalled();
+    await expect(channel.write(new Uint8Array([1]))).rejects.toThrow("not writable");
+
+    await connectPort(channel);
+    await channel.close();
+    expect(thirdPort.closeCount).toBe(1);
   });
 });

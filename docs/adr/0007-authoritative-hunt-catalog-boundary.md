@@ -16,9 +16,8 @@ and canonical hunt and spot indexes. It accepts hunts independently: a valid
 hunt may enter the catalog when another hunt is rejected, while each rejected
 hunt produces structured diagnostics for callers and organisers.
 
-Catalog results and in-flight loads are cached for the browser session. An
-explicit reload is available to discard the session view and fetch the current
-asset state again. Canonical indexes are ascending by hunt year and spot ID;
+Catalog results and in-flight loads are cached for the browser session, except
+when every hunt was unreachable, so a lost connection can be retried. Canonical indexes are ascending by hunt year and spot ID;
 user interfaces may project the hunt index newest-first without changing the
 catalog order.
 

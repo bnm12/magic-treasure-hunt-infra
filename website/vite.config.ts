@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { readdirSync, existsSync } from "node:fs";
 import vue from "@vitejs/plugin-vue";
 import mkcert from "vite-plugin-mkcert";
+import { swPrecachePlugin } from "./pwa/precacheManifest.mjs";
 
 function discoverHuntYears(publicDir: string): number[] {
   const huntsDir = resolve(publicDir, "hunts");
@@ -26,7 +27,7 @@ export default defineConfig({
     __APP_BUILD_ID__: JSON.stringify(buildId),
     __HUNT_YEARS__: JSON.stringify(huntYears),
   },
-  plugins: [vue(), mkcert()],
+  plugins: [vue(), mkcert(), swPrecachePlugin({ buildId })],
   server: {
     host: true,
     https: true,

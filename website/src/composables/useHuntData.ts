@@ -1,16 +1,15 @@
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, shallowRef } from "vue";
 import type { ComputedRef, Ref } from "vue";
 import {
-  getSpotIdsForYear,
+  isAllYearsUnavailable,
   loadHuntCatalog,
   type HuntDiagnostic,
   type HuntYear,
 } from "../utils/huntCatalog";
 
 export interface HuntCatalogError {
-  code: "load-failed" | "spot-index-failed";
+  code: "load-failed";
   message: string;
-  year?: number;
   cause?: unknown;
 }
 
@@ -24,19 +23,25 @@ export interface HuntDataState {
   error: Ref<HuntCatalogError | null>;
 }
 
-const hunts = ref<Record<number, HuntYear>>({});
-const catalogYearsState = ref<number[]>([]);
-const spotIdsByYearState = ref<Record<number, number[]>>({});
+const hunts = shallowRef<Record<number, HuntYear>>({});
+const catalogYearsState = shallowRef<number[]>([]);
 const isLoading = ref(true);
-const diagnostics = ref<HuntDiagnostic[]>([]);
-const error = ref<HuntCatalogError | null>(null);
+const diagnostics = shallowRef<HuntDiagnostic[]>([]);
+const error = shallowRef<HuntCatalogError | null>(null);
+
+const catalogYears = computed<number[]>(() => catalogYearsState.value);
+const uiYears = computed<number[]>(() => [...catalogYearsState.value].reverse());
+const availableSpotIdsByYear = computed<Record<number, number[]>>(() =>
+  Object.fromEntries(
+    Object.entries(hunts.value).map(([year, hunt]) => [
+      Number(year),
+      Object.keys(hunt.spots).map(Number),
+    ]),
+  ),
+);
 
 let loaded = false;
 let loadPromise: Promise<void> | null = null;
-
-function toError(error: unknown): Error {
-  return error instanceof Error ? error : new Error(String(error));
-}
 
 async function loadSharedHuntData(): Promise<void> {
   if (loaded) return;
@@ -44,38 +49,19 @@ async function loadSharedHuntData(): Promise<void> {
 
   isLoading.value = true;
   error.value = null;
-  loadPromise = (async () => {
-    const snapshot = await loadHuntCatalog();
-    hunts.value = snapshot.hunts;
-    catalogYearsState.value = [...snapshot.years];
-    diagnostics.value = [...snapshot.diagnostics];
-
-    const spotIdsByYear = await Promise.all(
-      snapshot.years.map(async (year) => {
-        try {
-          return { year, ids: [...(await getSpotIdsForYear(year))] };
-        } catch (cause) {
-          error.value = {
-            code: "spot-index-failed",
-            message: `Spot index for hunt ${year} could not be loaded`,
-            year,
-            cause,
-          };
-          return { year, ids: [] };
-        }
-      }),
-    );
-
-    spotIdsByYearState.value = Object.fromEntries(
-      spotIdsByYear.map(({ year, ids }) => [year, ids]),
-    );
-    loaded = true;
-  })()
+  loadPromise = loadHuntCatalog()
+    .then((snapshot) => {
+      hunts.value = snapshot.hunts;
+      catalogYearsState.value = snapshot.years;
+      diagnostics.value = snapshot.diagnostics;
+      if (!isAllYearsUnavailable(snapshot)) {
+        loaded = true;
+      }
+    })
     .catch((cause) => {
-      const normalized = toError(cause);
       error.value = {
         code: "load-failed",
-        message: normalized.message,
+        message: cause instanceof Error ? cause.message : String(cause),
         cause,
       };
     })
@@ -88,14 +74,6 @@ async function loadSharedHuntData(): Promise<void> {
 }
 
 export function useHuntData(): HuntDataState {
-  const catalogYears = computed<number[]>(() => catalogYearsState.value);
-  const uiYears = computed<number[]>(() =>
-    [...catalogYears.value].sort((a, b) => b - a),
-  );
-  const availableSpotIdsByYear = computed<Record<number, number[]>>(
-    () => spotIdsByYearState.value,
-  );
-
   onMounted(() => {
     void loadSharedHuntData();
   });

@@ -3,7 +3,7 @@
   "name": "Tryllestav Management",
   "short_name": "Stav Admin",
   "description": "Initialize wands and configure magic spots for Tryllestavsprojekt.",
-  "start_url": "management",
+  "start_url": "./management/",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

@@ -4,6 +4,14 @@
 
     <div class="page-content">
       <div
+        v-if="nfcCompatMessage"
+        class="nfc-banner"
+        role="alert"
+      >
+        <span class="nfc-banner__text">{{ nfcCompatMessage }}</span>
+      </div>
+
+      <div
         v-if="catalogWarningVisible"
         class="catalog-warning"
         role="status"
@@ -15,10 +23,6 @@
         <PageLayout
           v-if="currentPage === 'hunt'"
           key="hunt"
-          :nfc-compat-message="nfcCompatMessage"
-          :nfc-toast-visible="nfcToastVisible"
-          :is-writing="isWriting"
-          :nfc-status="status"
           :hero-icon="IconSeeking"
           :hero-eyebrow="t('hunt.eyebrow')"
           :hero-title="t('hunt.title')"
@@ -46,10 +50,6 @@
         <PageLayout
           v-else-if="currentPage === 'archive'"
           key="archive"
-          :nfc-compat-message="nfcCompatMessage"
-          :nfc-toast-visible="nfcToastVisible"
-          :is-writing="isWriting"
-          :nfc-status="status"
           :hero-icon="IconArchive"
           :hero-eyebrow="t('archive.eyebrow')"
           :hero-title="t('archive.title')"
@@ -71,10 +71,6 @@
         <PageLayout
           v-else-if="currentPage === 'toybox'"
           key="toybox"
-          :nfc-compat-message="nfcCompatMessage"
-          :nfc-toast-visible="nfcToastVisible"
-          :is-writing="isWriting"
-          :nfc-status="status"
           :hero-icon="IconWandTweaker"
           :hero-eyebrow="t('toybox.eyebrow')"
           :hero-title="t('toybox.title')"
@@ -91,6 +87,12 @@
       </Transition>
     </div>
 
+    <NfcToast
+      :visible="nfcToastVisible"
+      :is-writing="isWriting"
+      :status="status"
+    />
+
     <BottomNav v-model="currentPage" :tabs="navTabs" />
 
     <NfcConsentOverlay
@@ -102,9 +104,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useNfc } from "./composables/useNfc";
+import { useNfcToast } from "./composables/useNfcToast";
 import { useRouter } from "./composables/useRouter";
 import { useWandReveal } from "./composables/useWandReveal";
 import { useHuntData } from "./composables/useHuntData";
@@ -112,6 +115,7 @@ import { useYearSelection } from "./composables/useYearSelection";
 import { usePwa } from "./composables/usePwa";
 import MagicBackground from "./components/MagicBackground.vue";
 import PageLayout from "./components/PageLayout.vue";
+import NfcToast from "./components/NfcToast.vue";
 import BottomNav from "./components/BottomNav.vue";
 import ToyboxPanel from "./components/ToyboxPanel.vue";
 import IconHuntMap from "./components/icons/IconHuntMap.vue";
@@ -187,18 +191,7 @@ const navTabs = computed<NavTab[]>(() => [
   { id: "toybox", label: t("nav.toybox"), icon: IconWandTweaker },
 ]);
 
-// Show NFC status toast briefly when status changes
-const nfcToastVisible = ref(false);
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
-
-watch(status, (val) => {
-  if (!val) return;
-  nfcToastVisible.value = true;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    nfcToastVisible.value = false;
-  }, 3000);
-});
+const { nfcToastVisible } = useNfcToast(status);
 
 function handleToyboxWrite(request: ToyRecordWriteRequest) {
   void writeRecord1(request);

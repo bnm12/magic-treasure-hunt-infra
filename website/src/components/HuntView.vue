@@ -1,7 +1,7 @@
 <template>
   <section class="hunt-view">
     <!-- Hunt header -->
-    <div class="hunt-header glass-card">
+    <div class="hunt-header">
       <div class="banner-wrapper">
         <img
           :src="hunt.image"
@@ -31,6 +31,7 @@
               :class="{ complete: progressPercent === 100 }"
               :style="{ width: progressPercent + '%' }"
             >
+              <span class="progress-bar-surface" aria-hidden="true" />
               <!-- Glowing orb at leading edge -->
               <span
                 v-if="progressPercent > 0 && progressPercent < 100"
@@ -143,6 +144,8 @@ const progressPercent = computed(() =>
   overflow: hidden;
   margin-bottom: 1.5rem;
   background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
 }
 
 .banner-wrapper {
@@ -244,14 +247,6 @@ const progressPercent = computed(() =>
 .progress-bar-fill {
   height: 100%;
   border-radius: 5px;
-  background: linear-gradient(
-    90deg,
-    #9b6dff 0%,
-    var(--accent) 45%,
-    #f0d078 100%
-  );
-  background-size: 200% 100%;
-  animation: enchanted-flow 3s ease-in-out infinite;
   transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   overflow: visible;
@@ -260,27 +255,54 @@ const progressPercent = computed(() =>
     0 0 20px rgba(155, 109, 255, 0.15);
 }
 
-.progress-bar-fill.complete {
+.progress-bar-surface {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.progress-bar-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 200%;
   background: linear-gradient(
     90deg,
-    #34d399 0%,
-    #6ee7b7 40%,
-    #34d399 70%,
-    #a7f3d0 100%
+    #9b6dff 0%,
+    var(--accent) 25%,
+    #f0d078 50%,
+    var(--accent) 75%,
+    #9b6dff 100%
   );
-  background-size: 200% 100%;
+  animation: enchanted-flow 3s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.progress-bar-fill.complete {
   box-shadow:
     0 0 10px rgba(52, 211, 153, 0.4),
     0 0 25px rgba(52, 211, 153, 0.15);
 }
 
+.progress-bar-fill.complete .progress-bar-surface::before {
+  background: linear-gradient(
+    90deg,
+    #34d399 0%,
+    #6ee7b7 30%,
+    #34d399 55%,
+    #a7f3d0 80%,
+    #34d399 100%
+  );
+}
+
 @keyframes enchanted-flow {
-  0%,
-  100% {
-    background-position: 0% 50%;
+  0% {
+    transform: translateX(0);
   }
-  50% {
-    background-position: 100% 50%;
+  100% {
+    transform: translateX(-50%);
   }
 }
 
@@ -300,10 +322,11 @@ const progressPercent = computed(() =>
     transparent 70%
   );
   box-shadow:
-    0 0 6px rgba(212, 168, 67, 0.8),
-    0 0 14px rgba(212, 168, 67, 0.4),
-    0 0 24px rgba(155, 109, 255, 0.2);
+    0 0 8px rgba(212, 168, 67, 0.9),
+    0 0 18px rgba(212, 168, 67, 0.5),
+    0 0 28px rgba(155, 109, 255, 0.25);
   animation: orb-pulse 2s ease-in-out infinite;
+  will-change: transform, opacity;
   z-index: 3;
 }
 
@@ -311,17 +334,11 @@ const progressPercent = computed(() =>
   0%,
   100% {
     transform: translateY(-50%) scale(1);
-    box-shadow:
-      0 0 6px rgba(212, 168, 67, 0.8),
-      0 0 14px rgba(212, 168, 67, 0.4),
-      0 0 24px rgba(155, 109, 255, 0.2);
+    opacity: 0.8;
   }
   50% {
-    transform: translateY(-50%) scale(1.2);
-    box-shadow:
-      0 0 8px rgba(212, 168, 67, 1),
-      0 0 20px rgba(212, 168, 67, 0.6),
-      0 0 32px rgba(155, 109, 255, 0.3);
+    transform: translateY(-50%) scale(1.22);
+    opacity: 1;
   }
 }
 
@@ -348,15 +365,32 @@ const progressPercent = computed(() =>
   position: absolute;
   inset: 0;
   border-radius: 5px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.progress-shimmer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 60%;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0.14) 50%,
     transparent 100%
   );
-  background-size: 200% 100%;
-  animation: shimmer 2.5s infinite;
-  pointer-events: none;
+  animation: progress-shimmer-slide 2.5s linear infinite;
+  will-change: transform;
+}
+
+@keyframes progress-shimmer-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(270%);
+  }
 }
 
 .progress-label {

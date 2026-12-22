@@ -1,5 +1,6 @@
 {
   "nav": {
+    "aria_label": "Main navigation",
     "hunt": "Hunt",
     "archive": "Archive",
     "toybox": "Toybox"
@@ -167,7 +168,8 @@
     "da": "Dansk"
   },
   "year_selector": {
-    "aria_label": "Select hunt year"
+    "aria_label": "Select hunt year",
+    "completed": "Completed"
   },
   "init_page": {
     "eyebrow": "Mass Initialization",
@@ -175,13 +177,13 @@
     "copy": "Initializing wands for the {year} hunt.",
     "owner_label": "Owner name",
     "owner_placeholder": "e.g., Benjamin",
-    "owner_counter": "{count}/127 characters",
+    "owner_counter": "{count}/127 bytes",
     "year_label": "Creation year",
     "btn": "Initialize Wand",
     "btn_busy": "Initializing...",
     "clear": "Clear",
     "error_name_required": "Please enter the owner's name.",
-    "error_name_too_long": "Owner name is too long (max 127 characters).",
+    "error_name_too_long": "Owner name is too long ({count}/127 bytes). Non-ASCII letters such as æ, ø, å use more than one byte.",
     "error_no_nfc": "Web NFC is not supported on this device.",
     "error_no_year": "Please select a creation year.",
     "kept": "This wand was already in use. It is now named {name} and kept its progress.",

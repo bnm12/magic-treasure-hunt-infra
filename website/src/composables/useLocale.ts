@@ -24,6 +24,12 @@ export function detectLocale(): SupportedLocale {
   return "en";
 }
 
+export function applyDocumentLang(locale: SupportedLocale) {
+  if (typeof document !== "undefined" && document.documentElement) {
+    document.documentElement.lang = locale;
+  }
+}
+
 /**
  * Returns helpers for reading and changing the active locale.
  * Operates on the shared i18n instance.
@@ -32,6 +38,7 @@ export function useLocale() {
   function setLocale(locale: SupportedLocale) {
     i18n.global.locale.value = locale;
     localStorage.setItem(STORAGE_KEY, locale);
+    applyDocumentLang(locale);
   }
 
   function currentLocale(): SupportedLocale {

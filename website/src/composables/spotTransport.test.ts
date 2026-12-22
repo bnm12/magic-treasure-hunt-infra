@@ -5,12 +5,25 @@ class FakeByteChannel implements SpotByteChannel {
   private dataListeners = new Set<(bytes: Uint8Array) => void>();
   private disconnectListeners = new Set<(error?: unknown) => void>();
   private writeResolvers: Array<() => void> = [];
+  private connectDeferred:
+    | { resolve: () => void; reject: (error: unknown) => void }
+    | undefined;
+  private closeDeferred: (() => void) | undefined;
   writes: Uint8Array[] = [];
+  connectCount = 0;
   closed = false;
   connectError: unknown;
+  blockConnect = false;
+  blockClose = false;
   blockWrites = false;
 
   async connect(): Promise<void> {
+    this.connectCount += 1;
+    if (this.blockConnect) {
+      await new Promise<void>((resolve, reject) => {
+        this.connectDeferred = { resolve, reject };
+      });
+    }
     if (this.connectError !== undefined) throw this.connectError;
   }
 
@@ -24,6 +37,11 @@ class FakeByteChannel implements SpotByteChannel {
   }
 
   async close(): Promise<void> {
+    if (this.blockClose) {
+      await new Promise<void>((resolve) => {
+        this.closeDeferred = resolve;
+      });
+    }
     this.closed = true;
   }
 
@@ -51,6 +69,18 @@ class FakeByteChannel implements SpotByteChannel {
 
   releaseWrite(): void {
     this.writeResolvers.shift()?.();
+  }
+
+  resolveConnect(): void {
+    this.connectDeferred?.resolve();
+  }
+
+  rejectConnect(error: unknown): void {
+    this.connectDeferred?.reject(error);
+  }
+
+  releaseClose(): void {
+    this.closeDeferred?.();
   }
 }
 
@@ -182,5 +212,90 @@ describe("createSpotTransport", () => {
 
     expect(channel.closed).toBe(true);
     expect(transport.isConnected.value).toBe(false);
+  });
+
+  it("bounds receivedText while still delivering all lines", async () => {
+    const channel = new FakeByteChannel();
+    const transport = createSpotTransport({
+      serial: () => channel,
+      bluetooth: () => channel,
+    });
+    const lines: string[] = [];
+    transport.onLine((line) => lines.push(line));
+
+    await transport.connect("serial");
+    const chunk = `${"x".repeat(1000)}\n`;
+    for (let i = 0; i < 25; i += 1) {
+      channel.emitData(chunk);
+    }
+    channel.emitData("LAST_LINE\n");
+
+    expect(lines).toHaveLength(26);
+    expect(lines[25]).toBe("LAST_LINE");
+    expect(transport.receivedText.value.length).toBeLessThanOrEqual(16_384);
+    expect(transport.receivedText.value.endsWith("LAST_LINE\n")).toBe(true);
+  });
+
+  it("ignores a stale connect rejection after a newer connection succeeds", async () => {
+    const staleChannel = new FakeByteChannel();
+    staleChannel.blockConnect = true;
+    const activeChannel = new FakeByteChannel();
+    const transport = createSpotTransport({
+      serial: () => staleChannel,
+      bluetooth: () => activeChannel,
+    });
+
+    const firstAttempt = transport.connect("serial");
+    await transport.connect("bluetooth");
+    staleChannel.rejectConnect(new Error("user cancelled stale picker"));
+    await firstAttempt;
+
+    expect(transport.isConnected.value).toBe(true);
+    expect(transport.error.value).toBe("");
+    expect(staleChannel.closed).toBe(true);
+  });
+
+  it("does not start a superseded connect after awaiting previous channel close", async () => {
+    const firstChannel = new FakeByteChannel();
+    firstChannel.blockClose = true;
+    const secondChannel = new FakeByteChannel();
+    const channels = [firstChannel, secondChannel];
+    const transport = createSpotTransport({
+      serial: () => channels.shift() ?? secondChannel,
+      bluetooth: () => secondChannel,
+    });
+
+    await transport.connect("serial");
+    const reconnect = transport.connect("serial");
+    const disconnect = transport.disconnect();
+    firstChannel.releaseClose();
+    await Promise.all([reconnect, disconnect]);
+
+    expect(secondChannel.connectCount).toBe(0);
+    expect(transport.isConnected.value).toBe(false);
+    expect(transport.error.value).toBe("");
+  });
+
+  it("leaves state clean after a refused port selection and allows reconnecting", async () => {
+    const refusedChannel = new FakeByteChannel();
+    refusedChannel.connectError = new DOMException(
+      "No port selected by the user.",
+      "NotFoundError",
+    );
+    const nextChannel = new FakeByteChannel();
+    const channels = [refusedChannel, nextChannel];
+    const transport = createSpotTransport({
+      serial: () => channels.shift() ?? nextChannel,
+      bluetooth: () => nextChannel,
+    });
+
+    await transport.connect("serial");
+    expect(transport.isConnected.value).toBe(false);
+    expect(transport.error.value).toContain("No port selected");
+    await expect(transport.sendLine("getConfig")).rejects.toThrow("not connected");
+
+    await transport.connect("serial");
+    expect(transport.isConnected.value).toBe(true);
+    expect(transport.error.value).toBe("");
   });
 });

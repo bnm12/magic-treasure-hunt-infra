@@ -3,6 +3,14 @@
     <MagicBackground />
 
     <div class="page-content">
+      <div
+        v-if="showNfcChrome && nfcCompatMessage"
+        class="nfc-banner"
+        role="alert"
+      >
+        <span class="nfc-banner__text">{{ nfcCompatMessage }}</span>
+      </div>
+
       <section
         v-if="isLoading || catalogError || diagnostics.length > 0"
         class="catalog-diagnostics glass-card"
@@ -32,43 +40,30 @@
         <PageLayout
           v-if="currentPage === 'initialize'"
           key="initialize"
-          :nfc-compat-message="nfcCompatMessage"
-          :nfc-toast-visible="nfcToastVisible"
-          :is-writing="isWriting"
-          :nfc-status="status"
           :hero-icon="IconWandTweaker"
           :hero-eyebrow="t('init_page.eyebrow')"
           :hero-title="t('init_page.title')"
           :hero-copy="t('init_page.copy', { year: currentYear })"
           :hero-compact="true"
         >
-          <InitializePage />
+          <InitializePage @request-nfc-consent="requestNfcConsent" />
         </PageLayout>
 
         <PageLayout
           v-else-if="currentPage === 'repairWand'"
           key="repairWand"
-          :nfc-compat-message="nfcCompatMessage"
-          :nfc-toast-visible="nfcToastVisible"
-          :is-writing="isWriting"
-          :nfc-status="status"
           :hero-icon="IconSeeking"
           :hero-eyebrow="t('repair_page.eyebrow')"
           :hero-title="t('repair_page.title')"
           :hero-copy="t('repair_page.copy')"
           :hero-compact="true"
         >
-          <RepairWandPage />
+          <RepairWandPage @request-nfc-consent="requestNfcConsent" />
         </PageLayout>
 
         <PageLayout
           v-else-if="currentPage === 'configureSpot'"
           key="configureSpot"
-          :nfc-compat-message="nfcCompatMessage"
-          :show-nfc-banner="false"
-          :nfc-toast-visible="false"
-          :is-writing="false"
-          :nfc-status="''"
           :hero-icon="IconWand"
           :hero-eyebrow="t('configure_page.eyebrow')"
           :hero-title="t('configure_page.title')"
@@ -80,18 +75,33 @@
       </Transition>
     </div>
 
+    <NfcToast
+      :visible="showNfcChrome && nfcToastVisible"
+      :is-writing="isWriting"
+      :status="status"
+    />
+
     <BottomNav v-model="currentPage" :tabs="navTabs" />
+
+    <NfcConsentOverlay
+      :visible="pendingConsentAction !== null"
+      @consent="handleNfcConsent"
+      @skip="pendingConsentAction = null"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useNfc } from "./composables/useNfc";
+import { useNfcToast } from "./composables/useNfcToast";
 import { useRouter } from "./composables/useRouter";
 import { useHuntData } from "./composables/useHuntData";
 import MagicBackground from "./components/MagicBackground.vue";
 import PageLayout from "./components/PageLayout.vue";
+import NfcToast from "./components/NfcToast.vue";
+import NfcConsentOverlay from "./components/NfcConsentOverlay.vue";
 import BottomNav from "./components/BottomNav.vue";
 import InitializePage from "./components/InitializePage.vue";
 import RepairWandPage from "./components/RepairWandPage.vue";
@@ -115,6 +125,10 @@ const {
   error: catalogError,
 } = useHuntData();
 
+const showNfcChrome = computed(() => currentPage.value !== "configureSpot");
+const { nfcToastVisible } = useNfcToast(status);
+const pendingConsentAction = ref<(() => Promise<void>) | null>(null);
+
 const currentYear = computed(() => {
   return uiYears.value[0] ?? new Date().getFullYear();
 });
@@ -125,18 +139,15 @@ const navTabs = computed<NavTab[]>(() => [
   { id: "configureSpot", label: t("configure_page.title"), icon: IconWand },
 ]);
 
-// Show NFC status toast briefly when status changes
-const nfcToastVisible = ref(false);
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
+function requestNfcConsent(retry: () => Promise<void>) {
+  pendingConsentAction.value = retry;
+}
 
-watch(status, (val) => {
-  if (!val) return;
-  nfcToastVisible.value = true;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    nfcToastVisible.value = false;
-  }, 3000);
-});
+async function handleNfcConsent() {
+  const retry = pendingConsentAction.value;
+  pendingConsentAction.value = null;
+  await retry?.();
+}
 
 onMounted(async () => {
   if (!nfcSupported()) {
@@ -160,12 +171,6 @@ onMounted(async () => {
 
 .catalog-loading {
   color: var(--accent);
-  font-size: 0.85rem;
-  text-align: center;
-}
-
-.validation-error {
-  color: var(--danger);
   font-size: 0.85rem;
   text-align: center;
 }

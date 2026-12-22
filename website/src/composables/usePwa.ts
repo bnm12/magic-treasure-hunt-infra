@@ -1,5 +1,5 @@
 import { ref, computed, onMounted, onBeforeUnmount, type ComputedRef } from "vue";
-import { resolveVersionedAppUrl } from "../utils/appUrl";
+import { resolveAppUrl } from "../utils/appUrl";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -11,25 +11,30 @@ export interface PwaState {
   promptInstall: () => Promise<void>;
 }
 
+export function registerServiceWorker(): void {
+  if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+
+  const register = () => {
+    navigator.serviceWorker
+      .register(resolveAppUrl("sw.js"), {
+        scope: resolveAppUrl(""),
+        updateViaCache: "none",
+      })
+      .catch((error: unknown) => {
+        console.error("Service worker registration failed:", error);
+      });
+  };
+
+  if (document.readyState === "complete") {
+    register();
+  } else {
+    window.addEventListener("load", register, { once: true });
+  }
+}
+
 export function usePwa(): PwaState {
   const deferredInstallPrompt = ref<BeforeInstallPromptEvent | null>(null);
   const isStandalone = ref(false);
-
-  // ── Service Worker ─────────────────────────────────────────────────────
-
-  function registerServiceWorker() {
-    if (!("serviceWorker" in navigator)) return;
-
-    window.addEventListener("load", () => {
-      navigator.serviceWorker
-        .register(resolveVersionedAppUrl("sw.js"))
-        .catch((error: unknown) => {
-          console.error("Service worker registration failed:", error);
-        });
-    });
-  }
-
-  // ── Install Prompt ─────────────────────────────────────────────────────
 
   function detectStandaloneMode() {
     const navigatorWithStandalone = window.navigator as Navigator & {
@@ -63,11 +68,8 @@ export function usePwa(): PwaState {
     detectStandaloneMode();
   }
 
-  // ── Lifecycle ──────────────────────────────────────────────────────────
-
   onMounted(() => {
     detectStandaloneMode();
-    registerServiceWorker();
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
   });
@@ -76,8 +78,6 @@ export function usePwa(): PwaState {
     window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.removeEventListener("appinstalled", handleAppInstalled);
   });
-
-  // ── Public API ─────────────────────────────────────────────────────────
 
   const canInstall = computed(
     () => deferredInstallPrompt.value !== null && !isStandalone.value,

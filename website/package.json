@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc && vite build",
+    "build": "vue-tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
     "vue": "^3.4.0",
     "vue-i18n": "^9.14.5"
   },
@@ -18,7 +20,8 @@
     "typescript": "~5.9.3",
     "vite": "^5.0.0",
     "vite-plugin-mkcert": "^1.17.10",
-    "vitest": "^2.1.9"
+    "vitest": "^2.1.9",
+    "vue-tsc": "^3.4.4"
   },
   "optionalDependencies": {
     "@rollup/rollup-linux-x64-gnu": "4.60.0"

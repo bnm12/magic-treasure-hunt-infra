@@ -1,10 +1,10 @@
-import type { SpotByteChannel } from "./spotTransport";
+import {
+  createChannelEvents,
+  errorMessage,
+  type SpotByteChannel,
+} from "./spotTransport";
 
 const BAUD_RATE = 115200;
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -12,19 +12,12 @@ function wait(milliseconds: number): Promise<void> {
 
 export function createSerialChannel(): SpotByteChannel {
   let port: SerialPort | null = null;
+  let portOpen = false;
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   let readLoopPromise: Promise<void> | null = null;
   let activeConnectionId = 0;
   let closing = false;
-  let disconnectNotified = false;
-  const dataListeners = new Set<(bytes: Uint8Array) => void>();
-  const disconnectListeners = new Set<(error?: unknown) => void>();
-
-  function notifyDisconnect(disconnectError?: unknown): void {
-    if (disconnectNotified) return;
-    disconnectNotified = true;
-    for (const listener of disconnectListeners) listener(disconnectError);
-  }
+  const events = createChannelEvents();
 
   function handlePortDisconnect(
     connectionId: number,
@@ -32,10 +25,10 @@ export function createSerialChannel(): SpotByteChannel {
   ): void {
     if (activeConnectionId !== connectionId) return;
 
-    const disconnectedPort = port;
-    if (disconnectedPort) disconnectedPort.ondisconnect = null;
+    if (port) port.ondisconnect = null;
     port = null;
-    notifyDisconnect(disconnectError);
+    portOpen = false;
+    events.emitDisconnect(disconnectError);
   }
 
   async function readLoop(
@@ -50,8 +43,8 @@ export function createSerialChannel(): SpotByteChannel {
       while (true) {
         const { value, done } = await currentReader.read();
         if (done) break;
-        if (value) {
-          for (const listener of dataListeners) listener(value);
+        if (value && activeConnectionId === connectionId) {
+          events.emitData(value);
         }
       }
     } catch (readError) {
@@ -63,9 +56,7 @@ export function createSerialChannel(): SpotByteChannel {
         handlePortDisconnect(connectionId, readError);
       }
     } finally {
-      if (currentReader) {
-        currentReader.releaseLock();
-      }
+      if (currentReader) currentReader.releaseLock();
       if (activeConnectionId === connectionId) {
         reader = null;
         readLoopPromise = null;
@@ -81,9 +72,14 @@ export function createSerialChannel(): SpotByteChannel {
   }
 
   async function close(): Promise<void> {
+    activeConnectionId += 1;
     const currentPort = port;
-    if (!currentPort) return;
+    if (!currentPort) {
+      events.resetDisconnect();
+      return;
+    }
 
+    const wasOpen = portOpen;
     closing = true;
     let closeError: unknown;
     const currentReader = reader;
@@ -97,49 +93,64 @@ export function createSerialChannel(): SpotByteChannel {
     if (readLoopPromise) await readLoopPromise;
 
     currentPort.ondisconnect = null;
-    try {
-      await currentPort.close();
-    } catch (error) {
-      closeError ??= error;
+    if (wasOpen) {
+      try {
+        await currentPort.close();
+      } catch (error) {
+        closeError ??= error;
+      }
     }
 
-    port = null;
-    reader = null;
-    readLoopPromise = null;
-    activeConnectionId = 0;
+    if (port === currentPort) {
+      port = null;
+      portOpen = false;
+      reader = null;
+      readLoopPromise = null;
+    }
     closing = false;
-    disconnectNotified = false;
+    events.resetDisconnect();
     if (closeError !== undefined) throw closeError;
   }
 
   async function connect(): Promise<void> {
     await close();
+    const connectionId = ++activeConnectionId;
     const serial = navigator.serial;
     if (!serial) {
       throw new Error("Web Serial API not supported in this browser.");
     }
 
     const selectedPort = await serial.requestPort();
+    if (activeConnectionId !== connectionId) return;
+
     port = selectedPort;
-    const connectionId = ++activeConnectionId;
-    disconnectNotified = false;
+    portOpen = false;
+    events.resetDisconnect();
     selectedPort.ondisconnect = () => handlePortDisconnect(connectionId);
 
     try {
       await selectedPort.open({ baudRate: BAUD_RATE });
+      if (activeConnectionId !== connectionId) {
+        selectedPort.ondisconnect = null;
+        await selectedPort.close();
+        return;
+      }
+      portOpen = true;
 
-      await selectedPort.setSignals({
-        dataTerminalReady: false,
-        requestToSend: false,
-      });
-      await wait(50);
-      await selectedPort.setSignals({ requestToSend: true });
-      await wait(100);
-      await selectedPort.setSignals({ requestToSend: false });
-      await wait(2500);
+      const resetSteps: ReadonlyArray<readonly [SerialOutputSignals, number]> = [
+        [{ dataTerminalReady: false, requestToSend: false }, 50],
+        [{ requestToSend: true }, 100],
+        [{ requestToSend: false }, 2500],
+      ];
+      for (const [signals, delayMs] of resetSteps) {
+        await selectedPort.setSignals(signals);
+        await wait(delayMs);
+        if (activeConnectionId !== connectionId) return;
+      }
 
       readLoopPromise = readLoop(selectedPort, connectionId);
     } catch (connectError) {
+      if (activeConnectionId !== connectionId) throw connectError;
       try {
         await close();
       } catch (closeError) {
@@ -169,13 +180,7 @@ export function createSerialChannel(): SpotByteChannel {
     connect,
     write,
     close,
-    onData(listener) {
-      dataListeners.add(listener);
-      return () => dataListeners.delete(listener);
-    },
-    onDisconnect(listener) {
-      disconnectListeners.add(listener);
-      return () => disconnectListeners.delete(listener);
-    },
+    onData: events.onData,
+    onDisconnect: events.onDisconnect,
   };
 }

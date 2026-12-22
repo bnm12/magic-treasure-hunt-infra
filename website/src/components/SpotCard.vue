@@ -1,8 +1,7 @@
 <template>
   <article
-    class="spot-card glass-card"
+    class="spot-card"
     :class="{ collected }"
-    style="animation: reveal-up 0.4s ease backwards"
   >
     <div class="image-wrapper">
       <img
@@ -32,7 +31,10 @@
       <span v-else class="undiscovered-badge">{{ t('spot.undiscovered') }}</span>
       <span v-if="!collected" class="locked-badge" aria-hidden="true">
         <svg
-          class="lock-chain chain-a"
+          v-for="chainClass in chainClasses"
+          :key="chainClass"
+          class="lock-chain"
+          :class="chainClass"
           viewBox="0 0 120 16"
           preserveAspectRatio="none"
         >
@@ -43,81 +45,14 @@
             stroke-linecap="round"
             stroke-linejoin="round"
           >
-            <ellipse cx="10" cy="8" rx="7" ry="4" transform="rotate(18 10 8)" />
             <ellipse
-              cx="26"
+              v-for="link in chainLinks"
+              :key="link.cx"
+              :cx="link.cx"
               cy="8"
               rx="7"
               ry="4"
-              transform="rotate(-18 26 8)"
-            />
-            <ellipse cx="42" cy="8" rx="7" ry="4" transform="rotate(18 42 8)" />
-            <ellipse
-              cx="58"
-              cy="8"
-              rx="7"
-              ry="4"
-              transform="rotate(-18 58 8)"
-            />
-            <ellipse cx="74" cy="8" rx="7" ry="4" transform="rotate(18 74 8)" />
-            <ellipse
-              cx="90"
-              cy="8"
-              rx="7"
-              ry="4"
-              transform="rotate(-18 90 8)"
-            />
-            <ellipse
-              cx="106"
-              cy="8"
-              rx="7"
-              ry="4"
-              transform="rotate(18 106 8)"
-            />
-          </g>
-        </svg>
-        <svg
-          class="lock-chain chain-b"
-          viewBox="0 0 120 16"
-          preserveAspectRatio="none"
-        >
-          <g
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <ellipse cx="10" cy="8" rx="7" ry="4" transform="rotate(18 10 8)" />
-            <ellipse
-              cx="26"
-              cy="8"
-              rx="7"
-              ry="4"
-              transform="rotate(-18 26 8)"
-            />
-            <ellipse cx="42" cy="8" rx="7" ry="4" transform="rotate(18 42 8)" />
-            <ellipse
-              cx="58"
-              cy="8"
-              rx="7"
-              ry="4"
-              transform="rotate(-18 58 8)"
-            />
-            <ellipse cx="74" cy="8" rx="7" ry="4" transform="rotate(18 74 8)" />
-            <ellipse
-              cx="90"
-              cy="8"
-              rx="7"
-              ry="4"
-              transform="rotate(-18 90 8)"
-            />
-            <ellipse
-              cx="106"
-              cy="8"
-              rx="7"
-              ry="4"
-              transform="rotate(18 106 8)"
+              :transform="link.transform"
             />
           </g>
         </svg>
@@ -173,6 +108,13 @@ import type { SpotDefinition } from "../utils/huntCatalog";
 
 const { t } = useI18n();
 
+const chainClasses = ["chain-a", "chain-b"] as const;
+const chainLinks = Array.from({ length: 7 }, (_, index) => {
+  const cx = 10 + index * 16;
+  const angle = index % 2 === 0 ? 18 : -18;
+  return { cx, transform: `rotate(${angle} ${cx} 8)` };
+});
+
 defineProps<{
   spotId: string;
   spot: SpotDefinition;
@@ -186,7 +128,10 @@ defineProps<{
   gap: 0;
   overflow: hidden;
   background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
   position: relative;
+  animation: reveal-up 0.4s ease backwards;
   transition:
     box-shadow 0.3s ease,
     border-color 0.3s ease,
@@ -251,8 +196,7 @@ defineProps<{
   position: absolute;
   bottom: 8px;
   left: 8px;
-  background: rgba(11, 11, 26, 0.75);
-  backdrop-filter: blur(4px);
+  background: rgba(11, 11, 26, 0.85);
   color: var(--accent);
   padding: 2px 8px;
   border-radius: 6px;
@@ -295,9 +239,7 @@ defineProps<{
   padding: 0.3rem 0.65rem;
   border-radius: 999px;
   border: 1px solid rgba(var(--accent2-rgb), 0.28);
-  background: rgba(11, 11, 26, 0.78);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(11, 11, 26, 0.88);
   color: rgba(232, 220, 200, 0.88);
   font-size: 0.62rem;
   font-weight: 700;

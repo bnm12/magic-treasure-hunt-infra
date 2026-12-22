@@ -1,0 +1,90 @@
+name: Firmware Checks
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - arduino/**
+      - tools/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/firmware.yml
+  pull_request:
+    paths:
+      - arduino/**
+      - tools/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/firmware.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --include=optional
+
+      - name: Run native C++ tests
+        run: npm run test:native
+
+  compile-esp32:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Cache ESP32 core toolchain
+        id: cache-esp32
+        uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: ${{ runner.os }}-arduino-esp32-3.3.7
+
+      - name: Install ESP32 core 3.3.7
+        if: steps.cache-esp32.outputs.cache-hit != 'true'
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.7
+          rm -rf ~/.arduino15/staging
+
+      - name: Checkout pinned Elechouse PN532 library
+        uses: actions/checkout@v4
+        with:
+          repository: elechouse/PN532
+          ref: 12663d9dc35e081277750f11fcbfc57e693b8768
+          path: .arduino-libs/elechouse-pn532
+          persist-credentials: false
+
+      - name: Compile ESP32-C3 spot box firmware
+        run: |
+          arduino-cli compile \
+            --fqbn esp32:esp32:lolin_c3_mini \
+            --warnings default \
+            --library .arduino-libs/elechouse-pn532/PN532 \
+            --library .arduino-libs/elechouse-pn532/PN532_I2C \
+            arduino/esp32

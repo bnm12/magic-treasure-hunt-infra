@@ -10,25 +10,32 @@
       <span
         v-for="(rune, i) in motes"
         :key="rune.id"
-        :class="['mote', `mote-${rune.variant}`]"
+        class="mote-wrap"
         :style="{
           left: rune.startX + '%',
           top: rune.startY + '%',
-          '--mote-duration': rune.duration + 's',
           '--sway-duration': rune.swayDuration + 's',
           '--phase': rune.phase + 's',
-          '--drift-scale': rune.driftScale,
-          '--drift-x-1': rune.driftX1 + 'vw',
-          '--drift-y-1': rune.driftY1 + 'vh',
-          '--drift-x-2': rune.driftX2 + 'vw',
-          '--drift-y-2': rune.driftY2 + 'vh',
-          '--drift-x-3': rune.driftX3 + 'vw',
-          '--drift-y-3': rune.driftY3 + 'vh',
-          '--rotate': rune.rotate + 'deg',
         }"
-        @animationiteration="handleMoteIteration(i, $event)"
       >
-        {{ rune.char }}
+        <span
+          class="mote"
+          :style="{
+            '--mote-duration': rune.duration + 's',
+            '--phase': rune.phase + 's',
+            '--drift-scale': rune.driftScale,
+            '--drift-x-1': rune.driftX1 + 'vw',
+            '--drift-y-1': rune.driftY1 + 'vh',
+            '--drift-x-2': rune.driftX2 + 'vw',
+            '--drift-y-2': rune.driftY2 + 'vh',
+            '--drift-x-3': rune.driftX3 + 'vw',
+            '--drift-y-3': rune.driftY3 + 'vh',
+            '--rotate': rune.rotate + 'deg',
+          }"
+          @animationiteration="handleMoteIteration(i, $event)"
+        >
+          {{ rune.char }}
+        </span>
       </span>
     </div>
   </div>
@@ -40,7 +47,6 @@ import { ref } from "vue";
 type Mote = {
   id: number;
   char: string;
-  variant: number;
   startX: number;
   startY: number;
   duration: number;
@@ -107,7 +113,6 @@ function createMote(char: string, phase = 0): Mote {
   return {
     id: nextMoteId += 1,
     char,
-    variant: Math.floor(randomBetween(1, 4)),
     startX: randomBetween(6, 90),
     startY: randomBetween(10, 84),
     duration: randomBetween(46, 72),
@@ -172,45 +177,53 @@ const motes = ref(
 .aurora {
   position: absolute;
   border-radius: 50%;
-  filter: blur(80px) drop-shadow(0 0 60px rgba(180, 150, 255, 0.25));
   will-change: transform, opacity;
 }
 
 .a1 {
-  width: 50vw;
-  height: 30vh;
-  top: 10%;
-  left: -10%;
+  width: 72vw;
+  height: 52vh;
+  top: -1%;
+  left: -21%;
+  opacity: 0.38;
   background: radial-gradient(
-    ellipse,
-    rgba(155, 109, 255, 0.4),
-    transparent 70%
+    ellipse closest-side,
+    rgba(155, 109, 255, 0.34) 0%,
+    rgba(165, 125, 255, 0.16) 40%,
+    rgba(180, 150, 255, 0.05) 70%,
+    transparent 100%
   );
   animation: aurora-drift-1 25s ease-in-out infinite alternate;
 }
 
 .a2 {
-  width: 45vw;
-  height: 25vh;
-  top: 50%;
-  right: -15%;
+  width: 67vw;
+  height: 47vh;
+  top: 39%;
+  right: -26%;
+  opacity: 0.32;
   background: radial-gradient(
-    ellipse,
-    rgba(212, 168, 67, 0.3),
-    transparent 70%
+    ellipse closest-side,
+    rgba(212, 168, 67, 0.28) 0%,
+    rgba(212, 168, 67, 0.12) 40%,
+    rgba(180, 150, 255, 0.04) 70%,
+    transparent 100%
   );
   animation: aurora-drift-2 30s ease-in-out infinite alternate;
 }
 
 .a3 {
-  width: 40vw;
-  height: 20vh;
-  bottom: 5%;
-  left: 20%;
+  width: 62vw;
+  height: 42vh;
+  bottom: -6%;
+  left: 9%;
+  opacity: 0.28;
   background: radial-gradient(
-    ellipse,
-    rgba(110, 90, 200, 0.3),
-    transparent 70%
+    ellipse closest-side,
+    rgba(110, 90, 200, 0.28) 0%,
+    rgba(130, 110, 220, 0.12) 40%,
+    rgba(180, 150, 255, 0.04) 70%,
+    transparent 100%
   );
   animation: aurora-drift-3 22s ease-in-out infinite alternate;
 }
@@ -266,8 +279,15 @@ const motes = ref(
   z-index: 1;
 }
 
-.mote {
+.mote-wrap {
   position: absolute;
+  animation: glyph-sway var(--sway-duration, 22s) ease-in-out infinite alternate;
+  animation-delay: var(--phase, 0s);
+  will-change: transform;
+}
+
+.mote {
+  display: block;
   font-family: var(--heading);
   font-size: clamp(2.25rem, 4vw, 3.4rem);
   line-height: 1;
@@ -276,41 +296,19 @@ const motes = ref(
   text-shadow:
     0 0 8px var(--mote-glow-soft),
     0 0 18px var(--mote-glow-main);
-  animation:
-    glyph-drift var(--mote-duration, 56s) cubic-bezier(0.38, 0.04, 0.18, 1)
-      infinite both,
-    glyph-sway var(--sway-duration, 22s) ease-in-out infinite alternate;
-  animation-delay: var(--phase, 0s), var(--phase, 0s);
-  will-change: transform, opacity, filter;
-}
-
-.mote-a {
-  color: var(--mote-color-a);
-  filter: drop-shadow(0 0 10px var(--mote-shadow-a))
-    drop-shadow(0 0 26px var(--mote-shadow-deep-a));
-}
-
-.mote-b {
-  color: var(--mote-color-b);
-  filter: drop-shadow(0 0 8px var(--mote-shadow-b))
-    drop-shadow(0 0 20px var(--mote-shadow-deep-b));
-}
-
-.mote-c {
-  color: var(--mote-color-c);
-  filter: drop-shadow(0 0 10px var(--mote-shadow-c))
-    drop-shadow(0 0 24px var(--mote-shadow-deep-c));
+  animation: glyph-drift var(--mote-duration, 56s)
+    cubic-bezier(0.38, 0.04, 0.18, 1) infinite both;
+  animation-delay: var(--phase, 0s);
+  will-change: transform, opacity;
 }
 
 @keyframes glyph-drift {
   0% {
     opacity: 0;
-    filter: blur(1px);
     transform: translate3d(0, 0, 0) scale(0.72) rotate(0deg);
   }
   14% {
     opacity: 0.06;
-    filter: blur(0.5px);
   }
   28% {
     opacity: 0.2;
@@ -333,7 +331,6 @@ const motes = ref(
   }
   63% {
     opacity: 0.26;
-    filter: blur(0);
     transform: translate3d(
         calc(var(--drift-x-2) * var(--drift-scale, 1)),
         calc(var(--drift-y-2) * var(--drift-scale, 1)),
@@ -354,7 +351,6 @@ const motes = ref(
   }
   100% {
     opacity: 0;
-    filter: blur(1px);
     transform: translate3d(
         calc(var(--drift-x-3) * 1.15 * var(--drift-scale, 1)),
         calc(var(--drift-y-3) * 1.15 * var(--drift-scale, 1)),
@@ -366,16 +362,19 @@ const motes = ref(
 
 @keyframes glyph-sway {
   0% {
-    margin-left: -0.4vw;
-    margin-top: -0.3vh;
+    transform: translate3d(-0.4vw, -0.3vh, 0);
   }
   50% {
-    margin-left: 0.45vw;
-    margin-top: 0.5vh;
+    transform: translate3d(0.45vw, 0.5vh, 0);
   }
   100% {
-    margin-left: -0.2vw;
-    margin-top: 0.25vh;
+    transform: translate3d(-0.2vw, 0.25vh, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mote {
+    opacity: 0.14;
   }
 }
 </style>

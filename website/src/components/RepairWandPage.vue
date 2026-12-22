@@ -1,11 +1,5 @@
 <template>
   <div class="repair-content glass-card">
-    <NfcConsentOverlay
-      :visible="showNfcConsent"
-      @consent="handleNfcConsent"
-      @skip="showNfcConsent = false"
-    />
-
     <p class="note">{{ t("repair_page.instructions") }}</p>
     <button
       type="button"
@@ -32,9 +26,15 @@
           v-model="ownerName"
           class="nfc-input"
           type="text"
-          maxlength="127"
         />
+        <small class="byte-counter" :class="{ 'over-limit': isNameTooLong }">
+          {{ t("init_page.owner_counter", { count: ownerNameBytes }) }}
+        </small>
       </div>
+
+      <p v-if="nameError" class="validation-error" role="alert">
+        {{ nameError }}
+      </p>
 
       <div class="form-group">
         <label for="repair-creation-year">{{ t("init_page.year_label") }}</label>
@@ -64,7 +64,7 @@
       <button
         type="submit"
         class="counter wide-btn"
-        :disabled="isWriting || !ownerName.trim()"
+        :disabled="isWriting || !ownerName.trim() || isNameTooLong"
       >
         {{ t("repair_page.save") }}
       </button>
@@ -101,11 +101,19 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
-import NfcConsentOverlay from "./NfcConsentOverlay.vue";
 import { useNfc } from "../composables/useNfc";
 import { useHuntData } from "../composables/useHuntData";
 import { NfcSessionError } from "../composables/nfcSession";
+import {
+  MAX_OWNER_NAME_BYTES,
+  ownerNameByteLength,
+  validateOwnerName,
+} from "../composables/useOwnerName";
 import type { WandLedgerRead } from "../utils/wandLedgerCodec";
+
+const emit = defineEmits<{
+  requestNfcConsent: [retry: () => Promise<void>];
+}>();
 
 const { t } = useI18n();
 const {
@@ -124,7 +132,16 @@ const ownerName = ref("");
 const creationYear = ref(0);
 const collected = ref<Record<number, number[]>>({});
 const confirmingErase = ref(false);
-const showNfcConsent = ref(false);
+
+const ownerNameBytes = computed(() => ownerNameByteLength(ownerName.value));
+const isNameTooLong = computed(
+  () => ownerNameBytes.value > MAX_OWNER_NAME_BYTES,
+);
+const nameError = computed(() =>
+  isNameTooLong.value
+    ? t("init_page.error_name_too_long", { count: ownerNameBytes.value })
+    : "",
+);
 
 const needsAttention = computed(() =>
   read.value?.diagnostics.some(({ code }) => code !== "metadata-missing"),
@@ -186,16 +203,19 @@ async function handleRead() {
     );
     read.value = result;
   } catch (error: unknown) {
-    showNfcConsent.value =
-      error instanceof NfcSessionError && error.reason === "permission-denied";
+    if (error instanceof NfcSessionError && error.reason === "permission-denied") {
+      emit("requestNfcConsent", handleRead);
+    }
   }
 }
 
 async function handleSave() {
   if (!read.value) return;
+  const validation = validateOwnerName(ownerName.value);
+  if (!validation.ok) return;
   try {
     await repairWand(read.value, {
-      ownerName: ownerName.value.trim(),
+      ownerName: validation.trimmed,
       creationYear: creationYear.value,
       hunts: collected.value,
     });
@@ -214,11 +234,6 @@ async function handleErase() {
     // The status describes the failure.
   }
 }
-
-async function handleNfcConsent() {
-  showNfcConsent.value = false;
-  await handleRead();
-}
 </script>
 
 <style scoped>
@@ -228,9 +243,7 @@ async function handleNfcConsent() {
 }
 
 .note {
-  margin-bottom: 1.25rem;
   font-size: 0.9rem;
-  line-height: 1.5;
 }
 
 .wide-btn {
@@ -254,13 +267,24 @@ form {
 }
 
 .form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
   margin-bottom: 1.25rem;
 }
 
-.form-group label,
+.byte-counter {
+  font-size: 0.75rem;
+  color: var(--text);
+  opacity: 0.6;
+}
+
+.byte-counter.over-limit {
+  color: var(--danger);
+  opacity: 1;
+}
+
+.validation-error {
+  margin-bottom: 1rem;
+}
+
 legend {
   color: var(--text-h);
   font-size: 0.9rem;

@@ -196,13 +196,6 @@ function handleWrite() {
   color: var(--accent);
 }
 
-.note {
-  color: var(--text);
-  font-size: 0.85rem;
-  margin-bottom: 1.25rem;
-  line-height: 1.5;
-}
-
 .action-summary {
   margin: -0.5rem 0 1rem;
   font-size: 0.82rem;
@@ -211,16 +204,12 @@ function handleWrite() {
 }
 
 .form-group {
-  display: flex;
-  flex-direction: column;
   gap: 0.35rem;
   margin-bottom: 1rem;
 }
 
 .form-group label {
   font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-h);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -233,20 +222,13 @@ function handleWrite() {
   letter-spacing: 0;
 }
 
-.form-group small {
-  font-size: 0.75rem;
-  color: var(--text);
-  opacity: 0.6;
-  margin-top: 0.15rem;
-}
-
 .validation-error {
-  color: var(--danger);
   font-size: 0.8rem;
   margin: -0.5rem 0 0.75rem;
   display: flex;
   align-items: center;
   gap: 0.3rem;
+  text-align: left;
 }
 
 .nfc-textarea {
@@ -313,34 +295,6 @@ function handleWrite() {
   box-shadow:
     0 0 14px rgba(244, 217, 122, 0.45),
     0 0 28px rgba(212, 168, 67, 0.2);
-}
-
-/* Rules moved from style.css — only used in this component */
-
-.nfc-note {
-  margin-bottom: 1rem;
-  font-size: 0.85rem;
-  opacity: 0.7;
-}
-
-.nfc-compat {
-  margin-bottom: 1rem;
-  padding: 0.75rem 1rem;
-  border-radius: 10px;
-  border: 1px solid var(--danger);
-  background: rgba(248, 113, 113, 0.08);
-  color: var(--danger);
-  font-size: 0.85rem;
-}
-
-.nfc-status {
-  margin-top: 0.75rem;
-  font-size: 0.9rem;
-  color: var(--accent);
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  background: var(--accent-bg);
-  border: 1px solid var(--accent-border);
 }
 
 .language-section {
