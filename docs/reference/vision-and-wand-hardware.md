@@ -38,7 +38,7 @@ The target wand is a hand-turned wooden wand with a passive NTAG216 glass ampoul
 
 The supported spot box platform is a LOLIN C3 Mini (ESP32-C3) connected to a PN532 NFC reader over I2C, with USB and Bluetooth configuration support for the management app. See [ADR 0004](../adr/0004-current-spot-writer-platform.md) and [developer-build-and-deploy.md](../operations/developer-build-and-deploy.md) for wiring and firmware builds.
 
-The older Wemos D1 Mini (ESP8266) paths in `arduino/NFC_Basic/` and `arduino/RC522_Basic/` are retired and unsupported. Their historical source remains in Git history only. See [ADR 0006](../adr/0006-retire-legacy-esp8266-spot-writers.md).
+The older Wemos D1 Mini (ESP8266) spot writers are retired and unsupported. Their source remains in Git history only. See [ADR 0006](../adr/0006-retire-legacy-esp8266-spot-writers.md).
 
 ## Scanner support
 
