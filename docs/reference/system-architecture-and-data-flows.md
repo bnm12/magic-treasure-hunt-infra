@@ -1,12 +1,12 @@
 # System architecture and data flows
 
-This document is the canonical description of module seams and runtime flows. Byte-level details belong in [wand-nfc-data-contract.md](wand-nfc-data-contract.md).
+This document describes module ownership and runtime flows. For byte-level NFC rules, see [wand-nfc-data-contract.md](wand-nfc-data-contract.md). For hardware targets and scanner support, see [vision-and-wand-hardware.md](vision-and-wand-hardware.md). For what is built versus planned, see [project-overview-and-current-state.md](project-overview-and-current-state.md).
 
 ## System context
 
 ```mermaid
 flowchart LR
-  Child[Child] -->|finds and taps| Spot[Magic spot]
+  Child[Child] -->|finds and taps| Spot[Spot box]
   Spot -->|writes collection| Wand[Wand NFC ledger]
   Child -->|scans| Main[Main website]
   Main -->|reads| Wand
@@ -17,93 +17,64 @@ flowchart LR
   Catalog -->|validated assets and indexes| Management
   Organiser -->|configures| Management[Management app]
   Management -->|USB or Bluetooth| Spot
-  Management -->|initialises and bulk-writes| Wand
+  Management -->|initialises| Wand
 ```
 
-## Responsibility seams
+## Module ownership
 
-### `website/`
+### Website entry points
 
-The main website owns:
+Both entry points live in `website/` and share one Vite build.
 
-- Wand scan UX and browser compatibility messaging
-- Hunt progress and hint presentation
-- Static hunt asset loading
-- Toybox writes to the user-controlled Record 1 action
+- **Main website.** Built from `website/index.html` and `App.vue` with **Hunt**, **Archive**, and **Toybox** tabs. It reads wand records over Web NFC, renders progress from static hunt assets, and writes Record 1 in **Toybox**. [ADR 0003](../adr/0003-website-management-write-surfaces.md) sets the target boundary of Record 1 writes only on the main website. Today, **Toybox** still includes temporary **Admin Tools** for **Initialize Wand** and **Unlock Test Treasure**, which are planned to move to management.
+- **Management app.** Built from `website/management/index.html` and `ManagementApp.vue` with **Wand Workshop** for wand initialisation and **Spot Configurator** for spot box setup. It has no password.
 
-The management app owns:
+### Hunt catalog
 
-- Wand initialisation
-- Approved bulk writes
-- Spot configuration over USB or Bluetooth
-- Deliberate debug and test operations
+`website/src/utils/huntCatalog.ts` owns static hunt asset discovery, validation, URL normalization, session caching, and canonical ascending indexes for hunt years and spot IDs. Both apps read it through `useHuntData.ts`. A malformed hunt produces diagnostics without hiding valid hunts. See [ADR 0007](../adr/0007-authoritative-hunt-catalog-boundary.md).
 
-The website does not own hunt-state writes. The management app is an operational surface, not a bypass around the protocol safety gates.
+The hunt catalog describes static hunt content only. Wand data remains the source of truth for collected spots.
 
-### Hunt catalog boundary
+### Shared NFC session
 
-The hunt catalog is the authoritative discovery boundary for static hunt
-assets. It owns validation and normalization of hunt assets and the canonical
-hunt and spot indexes consumed by the main website and management app. Those
-surfaces do not maintain parallel asset-discovery or index rules.
+Each entry point, `main.ts` and `management.ts`, creates one shared NFC store with `createNfcStore()` and provides it under `NFC_STORE_KEY`. Pages consume that store through `useNfc.ts` instead of creating independent NFC readers.
 
-The catalog does not replace wand data as the source of truth for collected
-hunt state. The main website remains the child-facing read/progress surface
-with Record 1 as its only write, while the management app remains responsible
-for setup, bulk writes, spot configuration, and deliberate debug operations.
-
-### Shared NFC session context
-
-Each frontend entry point provides one shared NFC session store/context per browser document. Pages consume that shared context instead of constructing independent NFC controllers.
-
-`website/src/composables/nfcSession.ts` owns the browser scan/write lifecycle, cancellation, and normalized failure outcomes. The adapter-neutral wand ledger codec owns record normalization and ledger decoding; `useNfc` provides the thin website integration.
+- `website/src/composables/nfcSession.ts` owns Web NFC scan and write lifecycles, cancellation, and normalized failure reasons.
+- `website/src/utils/wandLedgerCodec.ts` owns record normalization, decoding, diagnostics, and write planning.
+- `website/src/composables/useNfc.ts` connects the session and codec to reactive Vue state.
 
 ### Spot configuration transport
 
-The management app uses `website/src/composables/spotTransport.ts` as the
-transport seam. It owns active-mode selection, newline framing, streaming
-UTF-8 decoding, complete-line delivery, serialized writes, and explicit or
-physical disconnect cleanup. `useSerial.ts` and `useBluetooth.ts` are byte
-channel adapters; they keep Web Serial reset timing and Web Bluetooth service,
-notification, and 20-byte write details behind that seam.
+`website/src/composables/spotTransport.ts` owns active connection selection, single-line command framing, streaming UTF-8 decoding, line delivery, serialized writes, and disconnect cleanup. `useSerial.ts` implements Web Serial at 115200 baud with an RTS reset, and `useBluetooth.ts` implements the Nordic UART service with 20-byte write chunks. Both sit behind the `SpotByteChannel` interface in `spotTransport.ts`.
 
-### `arduino/`
+### Spot box firmware
 
-The current ESP32-C3 / LOLIN C3 Mini spot writer owns:
+`arduino/esp32/` splits responsibilities into three layers:
 
-- PN532 reader operation
-- Configured spot ID and hunt year
-- Metadata validation before dependent writes
-- Idempotent hunt-record updates
-- Capacity and safe-read checks where hardware permits
-- Operator feedback and diagnostics
-
-The Wemos D1 Mini / ESP8266 paths are retired and their tracked sources are
-removed. Historical source remains in Git history only; they are not
-supported adapters and do not change the current contract.
-
-### Shared contract
-
-The website and firmware share the [wand NFC data contract](wand-nfc-data-contract.md). That contract owns record discovery, validation gates, preservation rules, and write outcomes.
+- `WandNdefCodec.h` and `WandNdefCodec.cpp` hold the portable C++ NDEF parser, inspector, encoder, and spot write planner.
+- `SpotWriter.h` and `SpotWriter.cpp` hold the portable page-level write and interrupted-tap recovery logic.
+- `esp32.ino` and `HuntShared.h` hold PN532 I2C page access, EEPROM configuration storage, serial and Bluetooth command handling, and outcome logging in `reportOutcome`.
 
 ## Spot collection flow
 
 ```mermaid
 sequenceDiagram
   participant Child
-  participant Spot as Spot writer
+  participant Spot as Spot box
   participant Wand
 
   Child->>Spot: Tap wand
-  Spot->>Wand: Read complete NDEF message
-  Spot->>Spot: Apply the wand contract
-  alt Metadata invalid or missing
-    Spot-->>Child: Refuse dependent write and report setup needed
-  else Metadata valid
-    Spot->>Spot: Apply the configured collection
-    Spot->>Wand: Write and verify the message
-    Wand-->>Spot: Confirm result
-    Spot-->>Child: Report the contract outcome
+  Spot->>Wand: Read capability container and NDEF TLV
+  Spot->>Spot: Validate metadata and check spot mask
+  alt Metadata missing or invalid
+    Spot-->>Child: Report NOT SET UP
+  else Spot already collected
+    Spot-->>Child: Write nothing and report ALREADY COLLECTED
+  else Valid write needed
+    Spot->>Spot: Plan canonical message and check tag capacity
+    Spot->>Wand: Write changed pages end to start and verify
+    Wand-->>Spot: Confirm readback
+    Spot-->>Child: Report SUCCESS, TRY AGAIN, or NO ROOM
   end
 ```
 
@@ -113,45 +84,36 @@ sequenceDiagram
 sequenceDiagram
   participant Child
   participant Main as Main website
-  participant Browser as Android Chromium Web NFC
+  participant Browser as Android Chrome Web NFC
   participant Wand
-  participant Assets as Static hunt assets
+  participant Catalog as Hunt catalog
 
-  Child->>Main: Start wand scan
-  Main->>Browser: Request NFC scan
+  Child->>Main: Open website and enable NFC
+  Main->>Browser: Start scan
   Browser->>Wand: Read NDEF message
-  Wand-->>Browser: Return all records
+  Wand-->>Browser: Return records
   Browser-->>Main: Deliver records
-  Main->>Main: Discover metadata and all hunt years by type
-  Main->>Assets: Load matching year content
-  Assets-->>Main: Return spot names, hints, and images
-  Main-->>Child: Render progress and missing spots
+  Main->>Main: Decode metadata and hunt years by type
+  Main->>Catalog: Resolve matching hunt year content
+  Catalog-->>Main: Return spot names, hints, and images
+  Main-->>Child: Render progress and undiscovered hints
 ```
-
-The main website does not mutate hunt records. Toybox Record 1 writes are the only user-facing website writes.
 
 ## Management flow
 
-The management app prepares and operates the system:
+1. Open `/management/` in Chrome.
+2. Use **Wand Workshop** on Android Chrome to initialise blank wands with Record 1 and `x-hunt:meta`.
+3. Use **Spot Configurator** over USB on desktop Chrome or Edge, or over Bluetooth on Android Chrome or desktop Chrome or Edge, to set each spot box's hunt year and spot ID.
+4. Tap an initialised wand on each box and check both the `SUCCESS` log line and the scanned result on the main website.
 
-1. Initialise a blank wand with Record 1 and valid metadata.
-2. Configure each spot writer with a hunt year and spot ID.
-3. Verify a spot with an initialised wand.
-4. Perform approved bulk writes or debug corrections deliberately.
-5. Report failures according to the [wand NFC data contract](wand-nfc-data-contract.md).
+## Multi-year and static asset delivery
 
-## Multi-year behavior
+One wand can hold Record 1, `x-hunt:meta`, and multiple `x-hunt:<YYYY>` records. Readers discover hunt records by type rather than position. Vite scans four-digit year folders inside `website/public/hunts/` at build or dev-server startup, and the hunt catalog loads each year's `hunt.json` and images. See [`website/public/hunts/README.md`](../../website/public/hunts/README.md) for the content schema.
 
-One wand can carry Record 1, metadata, and multiple yearly hunt records. A reader must discover hunt records by `x-hunt:<YYYY>`, not by physical order. The website loads the corresponding year folder for each discovered record and keeps the years separate in the user interface.
-
-## Hunt asset delivery
-
-Organisers edit `website/public/hunts/<YYYY>/hunt.json` and its `images/` folder. The folder-level [hunt asset guide](../../website/public/hunts/README.md) is the canonical content authoring reference. No server-side hunt database is required.
-The hunt catalog owns discovery of those static assets and the indexes that
-describe their available hunts and spots.
+Today's service workers, `website/public/sw.js` and `website/public/management-sw.js`, cache only the HTML shell, manifests, and icons on install. Reliable offline caching for bundled assets and hunt files is planned.
 
 ## Failure and safety behavior
 
-- Spot writers and management flows follow the validation, safe-read, capacity, preservation, and verification rules in the [wand NFC data contract](wand-nfc-data-contract.md).
-- Operational surfaces expose refusal, success, duplicate, and partial-result states instead of hiding an unsafe or ambiguous write.
-- Unsupported browser or device combinations receive a clear scanner compatibility message.
+- Spot boxes and website writes enforce the validation, capacity, preservation, and verification rules in [wand-nfc-data-contract.md](wand-nfc-data-contract.md).
+- Unconfigured spot boxes default to spot 3 and year 2026 in `HuntShared.h`, so every box must be configured before use.
+- Unsupported browsers display a Web NFC compatibility message.

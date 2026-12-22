@@ -5,10 +5,8 @@ applyTo: "**"
 
 # Domain documentation
 
-Before exploring a domain change, read [`CONTEXT.md`](../../CONTEXT.md) and the relevant accepted or proposed decisions in [`docs/adr/`](../../docs/adr/).
+Read [`CONTEXT.md`](../../CONTEXT.md) and [`docs/adr/README.md`](../../docs/adr/README.md) before changing domain terminology or making architectural decisions.
 
-Use the glossary's terms in code, documentation, and review output. If a concept is missing or overloaded, resolve its canonical name before adding more documentation.
-
-Keep `CONTEXT.md` as a glossary only. Put implementation details in a reference document and hard-to-reverse trade-offs in an ADR.
-
-If a proposed change contradicts an accepted ADR, surface the conflict explicitly rather than silently overriding it.
+- Use the glossary terms in code, documentation, and reviews. Define a new term in `CONTEXT.md` before using it across docs.
+- Keep `CONTEXT.md` as a glossary only. Put technical details in `docs/reference/` and hard-to-reverse trade-offs in `docs/adr/`.
+- Call out any conflict with an accepted ADR explicitly instead of overriding it silently.

@@ -179,19 +179,62 @@ describe("createNfcSession", () => {
     expect(browserReader?.onreadingerror).toBeNull();
   });
 
-  it("normalizes read errors and aborts the active scan", async () => {
+  it("keeps scanning across readings, read errors, and idle time", async () => {
+    vi.useFakeTimers();
+    try {
+      const adapter = new FakeNfcAdapter();
+      const session = createNfcSession(adapter);
+      const onReading = vi.fn();
+      const onError = vi.fn();
+      const resultPromise = session.startScan({ onReading, onError });
+
+      adapter.emitReading([record()]);
+      adapter.emitReadingError();
+      vi.advanceTimersByTime(10 * 60_000);
+      adapter.emitReading([record()]);
+
+      expect(onReading).toHaveBeenCalledTimes(2);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError).toHaveBeenCalledWith("read-failed", expect.any(Error));
+      expect(session.state.value).toBe("scanning");
+      expect(adapter.scanOptions?.signal.aborted).toBe(false);
+
+      session.cancel();
+      await resultPromise;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("times out a one-shot read", async () => {
+    vi.useFakeTimers();
+    try {
+      const adapter = new FakeNfcAdapter();
+      const session = createNfcSession(adapter);
+      const resultPromise = session.readOnce(1_000);
+      vi.advanceTimersByTime(1_000);
+
+      await expect(resultPromise).resolves.toMatchObject({
+        ok: false,
+        reason: "timeout",
+      });
+      expect(session.state.value).toBe("idle");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("normalizes read errors and stops a one-shot read", async () => {
     const adapter = new FakeNfcAdapter();
     const session = createNfcSession(adapter);
-    const onError = vi.fn();
 
-    const resultPromise = session.startScan({ onReading: vi.fn(), onError });
+    const resultPromise = session.readOnce();
     adapter.emitReadingError();
 
     await expect(resultPromise).resolves.toMatchObject({
       ok: false,
       reason: "read-failed",
     });
-    expect(onError).toHaveBeenCalledWith("read-failed", expect.any(Error));
     expect(adapter.scanOptions?.signal.aborted).toBe(true);
     expect(session.state.value).toBe("idle");
   });

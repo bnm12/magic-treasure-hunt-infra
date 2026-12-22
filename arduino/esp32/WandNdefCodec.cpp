@@ -10,9 +10,9 @@ constexpr uint8_t kMe = 0x40;
 constexpr uint8_t kSr = 0x10;
 constexpr uint8_t kIl = 0x08;
 constexpr uint8_t kTnfMask = 0x07;
-constexpr uint8_t kMimeTnf = 0x02;
+constexpr uint8_t kExternalTnf = 0x04;
 
-const char kMetaType[] = "x-hunt-meta";
+const char kMetaType[] = "x-hunt:meta";
 const char kHuntPrefix[] = "x-hunt:";
 const char kInvalidPrefix[] = "x-hunt-invalid:";
 
@@ -136,7 +136,7 @@ bool parseYear(const uint8_t* bytes, size_t length, uint16_t* year) {
 
 bool ownedType(const Message* message, const Record* record, bool* metadata,
                uint16_t* year) {
-  if (!message || !record || record->tnf != kMimeTnf) return false;
+  if (!message || !record || record->tnf != kExternalTnf) return false;
   const uint8_t* type = typeBytes(message, record);
   if (equals(type, record->typeLength, kMetaType)) {
     if (metadata) *metadata = true;
@@ -634,9 +634,9 @@ Status planSpotWrite(const uint8_t* input, size_t inputLength, uint16_t year,
     uint8_t payload[8] = {0};
     writeMask(targetMask, payload);
     if (!appendRecord(&planned,
-                      boundaryFlags(kSr | kMimeTnf, planned.recordCount,
+                      boundaryFlags(kSr | kExternalTnf, planned.recordCount,
                                     planned.recordCount + 1),
-                      kMimeTnf, reinterpret_cast<const uint8_t*>(type), 11,
+                      kExternalTnf, reinterpret_cast<const uint8_t*>(type), 11,
                       nullptr, 0, payload, 8, nullptr)) {
       return kOverflow;
     }

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const compiler = path.join(
@@ -13,15 +13,11 @@ const compiler = path.join(
   process.platform === "win32" ? "zig.exe" : "zig",
 );
 const buildDirectory = path.join(root, "arduino", "esp32", "native", ".build");
-const outputPath = path.join(
-  buildDirectory,
-  process.platform === "win32" ? "wand_codec_test.exe" : "wand_codec_test",
-);
-
-const sources = [
-  path.join(root, "arduino", "esp32", "WandNdefCodec.cpp"),
-  path.join(root, "arduino", "esp32", "native", "wand_codec_test.cpp"),
-];
+const firmware = path.join(root, "arduino", "esp32");
+const tests = {
+  wand_codec_test: ["WandNdefCodec.cpp"],
+  spot_writer_test: ["SpotWriter.cpp", "WandNdefCodec.cpp"],
+};
 
 if (!fs.existsSync(compiler)) {
   throw new Error(
@@ -31,10 +27,21 @@ if (!fs.existsSync(compiler)) {
 
 fs.mkdirSync(buildDirectory, { recursive: true });
 
-try {
-  const compile = spawnSync(
-    compiler,
-    [
+function run(command, args) {
+  return new Promise((resolve, reject) => {
+    spawn(command, args, { cwd: root, stdio: "inherit" })
+      .on("error", reject)
+      .on("close", (code) => resolve(code ?? 1));
+  });
+}
+
+async function runTest([name, sources]) {
+  const outputPath = path.join(
+    buildDirectory,
+    process.platform === "win32" ? `${name}.exe` : name,
+  );
+  try {
+    const compiled = await run(compiler, [
       "c++",
       "-std=c++17",
       "-Wall",
@@ -42,28 +49,16 @@ try {
       "-Werror",
       "-pedantic",
       "-Wno-nullability-completeness",
-      ...sources,
+      ...sources.map((source) => path.join(firmware, source)),
+      path.join(firmware, "native", `${name}.cpp`),
       "-o",
       outputPath,
-    ],
-    {
-      cwd: root,
-      stdio: "inherit",
-    },
-  );
-
-  if (compile.error) throw compile.error;
-  if (compile.status !== 0) {
-    process.exit(compile.status ?? 1);
+    ]);
+    return compiled === 0 ? await run(outputPath, []) : compiled;
+  } finally {
+    fs.rmSync(outputPath, { force: true });
   }
-
-  const run = spawnSync(outputPath, [], {
-    cwd: root,
-    stdio: "inherit",
-  });
-
-  if (run.error) throw run.error;
-  process.exit(run.status ?? 1);
-} finally {
-  fs.rmSync(outputPath, { force: true });
 }
+
+const results = await Promise.all(Object.entries(tests).map(runTest));
+process.exitCode = results.every((code) => code === 0) ? 0 : 1;

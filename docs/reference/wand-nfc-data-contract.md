@@ -1,135 +1,96 @@
 # Wand NFC data contract
 
-This is the canonical wire contract for wand NDEF data. The website and the
-future ESP32 adapter use the same normalized ledger codec. The codec is a
-semantic seam: Web NFC records are normalized before interpretation and output
-is canonicalized, so a browser cannot promise byte-for-byte preservation of
-the original NDEF serialization.
+This document is the canonical wire contract for wand NDEF data. The website and the ESP32-C3 spot box implement the same normalized ledger codec. Because Web NFC exposes normalized records and output is canonicalized, a browser write cannot guarantee byte-for-byte preservation of the original NDEF serialization.
 
 ## Record ownership
 
-The first logical NDEF record is **Record 1**. It belongs to the wand holder
-and is preserved opaquely by hunt writes. Every representable field is carried
-through the normalized form: `recordType`, `mediaType`, `id`, `encoding`,
-`lang`, raw payload bytes, and nested records where the adapter exposes them.
-Output may use a different NDEF serialization while preserving those
-semantics.
+The first logical NDEF record is **Record 1**. It belongs to the wand holder and is preserved opaquely by hunt writes. Every representable field is carried through the normalized form: `recordType`, `mediaType`, `id`, `encoding`, `lang`, raw payload bytes, and nested records where the adapter exposes them. Output may use a different NDEF serialization while keeping those semantics.
 
-Records after Record 1 are discovered by exact logical owned type. The
-adapter-neutral form may carry the owned value directly in `recordType`;
-Web NFC represents these same values as `recordType: "mime"` with the value in
-`mediaType`:
+Records after Record 1 are discovered by exact owned type. Owned records are NFC Forum external type records (TNF 4). Web NFC exposes the type in `recordType` with no `mediaType`:
 
-| Exact logical type | Owner | Rule |
+| Exact external type | Owner | Rule |
 | --- | --- | --- |
-| `x-hunt-meta` | Setup and spot writers | Validates dependent hunt writes |
-| `x-hunt:<YYYY>` | Spot writers | One canonical record per hunt year |
+| `x-hunt:meta` | Setup and spot boxes | Validates dependent hunt writes |
+| `x-hunt:<YYYY>` | Spot boxes | One canonical record per hunt year |
 | Anything else | Existing record owner | Preserve as an opaque record |
 
-Record order is otherwise non-semantic. Distinct hunt years and opaque records
-retain their relative order during canonical rewrites.
+Physical record order after Record 1 is non-semantic. Distinct hunt years and opaque records keep their relative order during canonical rewrites.
 
 ## Wire values
 
 ### Wand metadata
 
-- Logical type: exactly `x-hunt-meta`
-- Website Web NFC shape: `recordType: "mime"`, `mediaType: "x-hunt-meta"`
-- Payload:
-  - Bytes 0-1: creation year, unsigned 16-bit big-endian
-  - Byte 2: owner-name length in UTF-8 bytes, from 0 through 127
-  - Bytes 3 onward: owner name
+- External type: `x-hunt:meta`
+- Payload layout:
+  - Bytes 0 and 1: creation year as an unsigned 16-bit big-endian integer
+  - Byte 2: owner-name length in UTF-8 bytes, from 0 to 127
+  - Bytes 3 onward: owner name in UTF-8
 
-The codec uses fatal UTF-8 decoding and requires the payload length to match
-the length byte exactly. A valid metadata record is a deliberate validation
-and write gate, not cryptographic authentication.
+The codec uses fatal UTF-8 decoding and requires the payload length to equal `3 + byte 2`. Valid metadata is a deliberate validation and write gate, not cryptographic authentication.
 
 ### Hunt records
 
-- Logical type: exactly `x-hunt:<YYYY>`
-- Website Web NFC shape: `recordType: "mime"`, `mediaType: "x-hunt:<YYYY>"`
-- `<YYYY>` is exactly four ASCII decimal digits
-- Payload: exactly 8 bytes, an unsigned 64-bit big-endian spot mask
-- Spot IDs: 1 through 64, with bit index `spotId - 1`
+- External type: `x-hunt:<YYYY>`, where `<YYYY>` is four ASCII decimal digits
+- Payload: 8 bytes, an unsigned 64-bit big-endian spot mask
+- Spot IDs: 1 to 64, mapped to bit index `spotId - 1`
 
-Year syntax is the only structural year validation in the codec. Application
-policy owns supported and current year ranges. Metadata creation years are
-uint16 values and are not restricted to the application's hunt-year range.
+The codec validates only the four-digit year syntax. Application policy owns supported and active year ranges. Metadata creation years accept any unsigned 16-bit integer.
 
-Aliases such as `mediaType: "application/x-hunt:2026"` and
-`x-hunt-invalid:<YYYY>` are unrelated opaque records. They are never
-interpreted as hunt state.
+MIME records are never owned, even when their media type is `x-hunt:<YYYY>` or `application/x-hunt:<YYYY>`. Those records and `x-hunt-invalid:<YYYY>` records are treated as unrelated opaque records and never interpreted as hunt state.
 
 ## Read behavior
 
-Reads are non-mutating. The codec returns safe valid progress together with
-typed diagnostics. A malformed exact hunt record is excluded from progress and
-diagnosed. A malformed, missing, duplicate, or conflicting metadata record
-diagnoses the problem; safe valid hunt progress remains available.
+Reads never mutate the wand. The codec returns valid progress together with typed diagnostics.
 
-Only records after Record 1 participate in metadata and hunt discovery. A
-valid hunt record for a year is merged with other valid records for that year
-using bitwise OR. Invalid exact payloads do not contribute bits.
+- Only records after Record 1 participate in metadata and hunt discovery.
+- Valid hunt records for the same year are merged by bitwise OR.
+- A malformed `x-hunt:<YYYY>` record is excluded from progress and reported in diagnostics.
+- A missing, malformed, duplicate, or conflicting `x-hunt:meta` record is reported in diagnostics while any valid hunt progress remains readable.
 
 ## Write behavior
 
-All website spot writes, including `unlockTestSpot`, require exactly one valid
-`x-hunt-meta` record. Missing metadata, malformed metadata, duplicate metadata,
-and conflicting metadata block the write. Metadata is never invented; wand
-initialization is an explicit operation.
+All website spot writes, including `unlockTestSpot`, require one valid `x-hunt:meta` record. Missing, malformed, duplicate, or conflicting metadata blocks the write. Spot writes never invent metadata; wand initialisation is an explicit operation.
 
-An intentional write canonicalizes the message:
+An intentional spot write canonicalizes the message:
 
 1. Preserve Record 1 and all opaque records in normalized form.
-2. Merge valid duplicate hunt records by bitwise OR.
-3. Emit one canonical `x-hunt:<YYYY>` at the first valid record's position and
-   remove remaining valid duplicates.
-4. Preserve relative order of distinct years and opaque records.
-5. Append a new hunt year when no valid record for that year exists.
-6. For an exact `x-hunt:<YYYY>` with the wrong payload, rename it to
-   `x-hunt-invalid:<YYYY>` while preserving its fields and payload. Keep valid
-   same-year records; create a fresh valid record only when no valid same-year
-   record exists.
+2. Merge valid duplicate hunt records for the same year by bitwise OR.
+3. Emit one canonical `x-hunt:<YYYY>` record at the first valid record's position and drop remaining valid duplicates.
+4. Preserve the relative order of distinct hunt years and opaque records.
+5. Append a new `x-hunt:<YYYY>` record when no valid record for that year exists.
+6. Rename any exact `x-hunt:<YYYY>` record with an invalid payload to `x-hunt-invalid:<YYYY>` while keeping its fields and payload bytes. Keep valid same-year records, and create a new valid record only when no valid same-year record exists.
 
-Spot IDs outside 1 through 64 are explicit typed errors. A supplied capacity
-limit is checked against the codec's deterministic normalized message-size
-estimate before the adapter is called. Readback equivalence is semantic after
-normalization, not exact serialized-byte equality.
+Spot IDs outside 1 to 64 fail with an explicit typed error. A supplied capacity limit is checked against the codec's deterministic normalized size estimate before calling the adapter. Readback equivalence is semantic after normalization, not exact serialized-byte equality.
 
-Record 1 writes do not modify hunt state and do not require metadata. The main
-website remains read-only for hunt state; management and debug writes use the
-same codec gate.
+Record 1 writes do not modify hunt state and do not require metadata.
 
-## Staged implementation
+Today, `initializeWand` writes a fresh Record 1 URL and `x-hunt:meta` record directly without reading existing records. Keeping existing progress when re-initialising a used wand is planned; see [project-overview-and-current-state.md](project-overview-and-current-state.md).
 
-The website and current ESP32 target now share the language-neutral fixture
-source. The website uses the adapter-neutral TypeScript codec, while the
-ESP32-C3 spot writer uses the portable pure C++ codec and generated native
-conformance vectors. NFC session lifecycle coordination remains in
-`nfcSession`; the raw Type-2 transport is an adapter around the codec's
-bounded parse, write-plan, encode, and semantic-readback seams.
+### Spot box writes
 
-Authoritative fixtures live in
-[`website/src/utils/test-fixtures/wand-ledger-codec.json`](../../website/src/utils/test-fixtures/wand-ledger-codec.json).
+A child can lift a wand at any moment, so `arduino/esp32/SpotWriter.cpp` writes as little as possible:
 
-## Storage target
+1. If the spot is already collected, write nothing. Duplicate records wait for the next write that is actually needed.
+2. Check the complete resulting image against the capacity reported by the tag before writing any page.
+3. Write only pages that change, from the end of the message to its start, so the TLV length field changes last. Stop at the first refused page.
+4. Read the written area back and compare every byte before reporting success.
+5. If a write was not confirmed, finish it when the same wand is tapped on the same spot box again. The box forgets the pending write after a power cut or after starting a write to another wand.
 
-The design target is an NTAG216 glass ampoule with roughly 888 bytes of
-writable capacity. Other tags are supported only when their capacity and
-coupling permit a safe complete write.
+Every tap ends in one of five outcomes: `collected`, `already collected`, `try again`, `not set up`, or `no room`.
+
+## Implementation and shared fixtures
+
+The website uses `website/src/utils/wandLedgerCodec.ts` behind `website/src/composables/nfcSession.ts` and `useNfc.ts`. The ESP32-C3 firmware uses the portable C++ codec in `arduino/esp32/WandNdefCodec.*` and `arduino/esp32/SpotWriter.*`.
+
+Both implementations share test cases generated from [`website/src/utils/test-fixtures/wand-ledger-codec.json`](../../website/src/utils/test-fixtures/wand-ledger-codec.json). See [developer-build-and-deploy.md](../operations/developer-build-and-deploy.md) for fixture regeneration and test commands, and [vision-and-wand-hardware.md](vision-and-wand-hardware.md) for tag capacity targets.
 
 ## Invariants
 
-1. Record 1 remains user-controlled and is never interpreted as hunt state.
-2. Exact owned types are only `x-hunt:<YYYY>` and `x-hunt-meta`.
-3. At most one canonical hunt record exists for each year after a rewrite.
-4. Hunt payloads are exactly 8 bytes.
-5. Hunt spot IDs are limited to 1-64.
-6. Valid metadata is required before dependent spot writes.
+1. Record 1 belongs to the wand holder and is never interpreted as hunt state.
+2. Exact owned external types are `x-hunt:<YYYY>` and `x-hunt:meta`.
+3. At most one canonical hunt record exists per year after a rewrite.
+4. Hunt payloads are 8 bytes.
+5. Spot IDs are 1 to 64.
+6. One valid `x-hunt:meta` record is required before dependent spot writes.
 7. Reads never repair or mutate a wand.
-8. The core loop does not require a central server.
-
-See [system-architecture-and-data-flows.md](system-architecture-and-data-flows.md)
-for ownership and runtime flows, and
-[`website/public/hunts/README.md`](../../website/public/hunts/README.md) for
-the non-tag hunt content schema.
+8. The core loop requires no central server.
