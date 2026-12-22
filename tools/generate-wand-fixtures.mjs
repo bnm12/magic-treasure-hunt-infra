@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { encodeMessage } from "./ndef.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const inputPath = path.resolve(
@@ -12,41 +13,6 @@ const outputPath = path.resolve(
 );
 
 const fixture = JSON.parse(fs.readFileSync(inputPath, "utf8"));
-
-function bytesForRecord(record) {
-  if (record.recordType === "mime") {
-    return { tnf: 0x02, type: Buffer.from(record.mediaType ?? ""), id: [] };
-  }
-  if (record.recordType === "url") {
-    return { tnf: 0x01, type: Buffer.from("U"), id: [] };
-  }
-  return { tnf: 0x04, type: Buffer.from(record.recordType), id: [] };
-}
-
-function encodeMessage(records) {
-  const encoded = [];
-  records.forEach((record, index) => {
-    const logical = bytesForRecord(record);
-    const payload = Buffer.from(record.data ?? []);
-    const short = payload.length <= 0xff;
-    let flags = logical.tnf | (index === 0 ? 0x80 : 0) |
-      (index + 1 === records.length ? 0x40 : 0);
-    if (short) flags |= 0x10;
-    encoded.push(flags, logical.type.length);
-    if (short) {
-      encoded.push(payload.length);
-    } else {
-      encoded.push(
-        (payload.length >>> 24) & 0xff,
-        (payload.length >>> 16) & 0xff,
-        (payload.length >>> 8) & 0xff,
-        payload.length & 0xff,
-      );
-    }
-    encoded.push(...logical.type, ...logical.id, ...payload);
-  });
-  return encoded;
-}
 
 function identifier(name) {
   return name.replace(/[^A-Za-z0-9]+/g, "_");

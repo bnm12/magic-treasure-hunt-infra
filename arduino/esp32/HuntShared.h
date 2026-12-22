@@ -329,6 +329,10 @@ void rememberUid(const uint8_t* uid, uint8_t uidLength) {
 
 // ─── Serial Command Handler ──────────────────────────────────────────────────
 
+#ifdef HUNT_TEST_RIG
+bool handleTestCommand(const char* line, size_t length);
+#endif
+
 void processSerialCommand(const char* raw, size_t rawLen) {
   size_t start = 0;
   while (start < rawLen && (raw[start] == ' ' || raw[start] == '\t')) {
@@ -342,6 +346,10 @@ void processSerialCommand(const char* raw, size_t rawLen) {
   if (len == 0) return;
 
   const char* cmd = raw + start;
+
+#ifdef HUNT_TEST_RIG
+  if (handleTestCommand(cmd, len)) return;
+#endif
 
   if (len == 9 && memcmp(cmd, "getConfig", 9) == 0) {
     printConfig();

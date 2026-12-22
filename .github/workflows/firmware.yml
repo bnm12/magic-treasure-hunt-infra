@@ -47,6 +47,9 @@ jobs:
       - name: Run native C++ tests
         run: npm run test:native
 
+      - name: Run hardware test scenarios against the simulator
+        run: npm run test:rig
+
   compile-esp32:
     runs-on: ubuntu-latest
 
@@ -88,3 +91,33 @@ jobs:
             --library .arduino-libs/elechouse-pn532/PN532 \
             --library .arduino-libs/elechouse-pn532/PN532_I2C \
             arduino/esp32
+
+      - name: Compile the spot box test build
+        run: |
+          arduino-cli compile \
+            --fqbn esp32:esp32:lolin_c3_mini \
+            --warnings default \
+            --build-property compiler.cpp.extra_flags=-DHUNT_TEST_RIG \
+            --library .arduino-libs/elechouse-pn532/PN532 \
+            --library .arduino-libs/elechouse-pn532/PN532_I2C \
+            arduino/esp32
+
+  compile-test-helper:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install ESP8266 core and RC522 library
+        run: |
+          arduino-cli config init --overwrite --additional-urls https://arduino.esp8266.com/stable/package_esp8266com_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp8266:esp8266@3.1.2
+          arduino-cli lib install MFRC522@1.4.12
+
+      - name: Compile test helper firmware
+        run: arduino-cli compile --fqbn esp8266:esp8266:d1_mini --warnings all arduino/test-helper

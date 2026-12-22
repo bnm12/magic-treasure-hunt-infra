@@ -6,6 +6,9 @@
 #include <PN532.h>
 #include "HuntShared.h"
 #include "SpotWriter.h"
+#ifdef HUNT_TEST_RIG
+#include "TestRig.h"
+#endif
 
 // ─── C3 Mini Pinout ─────────────────────────────────────────────────────────
 // GPIO8  -> SDA
@@ -74,6 +77,46 @@ class Pn532TagPages : public TagPages {
 
 Pn532TagPages tagPages;
 SpotWriter    spotWriter;
+
+#ifdef HUNT_TEST_RIG
+class TestRigReader : public TestRigBoard {
+ public:
+  void setField(bool on) override { pn532.setRFField(0x00, on ? 0x01 : 0x00); }
+  bool readerReady() override { return initialized; }
+  uint32_t countReads(uint32_t attempts) override {
+    uint32_t good = 0;
+    for (uint32_t i = 0; i < attempts; ++i) {
+      uint8_t uid[10];
+      uint8_t uidLength = 0;
+      uint8_t pages[16];
+      if (pn532.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLength) &&
+          tagPages.read(4, pages)) {
+        ++good;
+      }
+    }
+    return good;
+  }
+  void forgetConfig() override {  // Until the next restart.
+    spotId = 0;
+    huntYear = 0;
+  }
+  void restart() override {
+    Serial.flush();
+    ESP.restart();
+  }
+  void say(const char* line) override { CombiSerial.println(line); }
+};
+
+TestRigReader testRigReader;
+TestRig       testRig(tagPages, testRigReader);
+TagPages&     wandPages = testRig;
+
+bool handleTestCommand(const char* line, size_t length) {
+  return testRig.handleCommand(line, length);
+}
+#else
+TagPages&     wandPages = tagPages;
+#endif
 
 bool unstickI2cBusIfNeeded() {
   pinMode(kI2cSdaPin, INPUT_PULLUP);
@@ -150,6 +193,9 @@ void configurePn532(uint32_t versionData) {
   CombiSerial.println("Ready. Present NTAG216 tag.");
   initialized = true;
   lastHealthyAt = millis();
+#ifdef HUNT_TEST_RIG
+  testRigReader.setField(testRig.wandPresent());
+#endif
 }
 
 bool tryInitPn532() {
@@ -214,7 +260,7 @@ void handleTag(const uint8_t* uid, uint8_t uidLength) {
     CombiSerial.println("NOT CONFIGURED: set the hunt year and spot ID first. Nothing was written.");
   } else {
     const SpotOutcome outcome =
-        spotWriter.collect(tagPages, uid, uidLength, huntYear, spotId);
+        spotWriter.collect(wandPages, uid, uidLength, huntYear, spotId);
     reportOutcome(outcome);
     if (outcome == SpotOutcome::kTryAgain) return;
   }
@@ -237,6 +283,9 @@ void setup() {
 
   CombiSerial.println();
   CombiSerial.println("PN532 spot writer (C3 Mini, I2C + BLE)");
+#ifdef HUNT_TEST_RIG
+  CombiSerial.println("TEST BUILD - DO NOT USE AT AN EVENT");
+#endif
   CombiSerial.print("Interface: I2C SDA=");
   CombiSerial.print(kI2cSdaPin);
   CombiSerial.print(" SCL=");
@@ -279,6 +328,13 @@ void loop() {
     delay(50);
     return;
   }
+
+#ifdef HUNT_TEST_RIG
+  if (!testRig.wandPresent()) {
+    delay(5);
+    return;
+  }
+#endif
 
   uint8_t uid[10];  // The library copies whatever length the tag reports.
   uint8_t uidLength = 0;

@@ -1,0 +1,138 @@
+#ifndef TEST_RIG_H
+#define TEST_RIG_H
+
+// Only for the automated hardware test rig. The spot box firmware includes this
+// when built with -DHUNT_TEST_RIG. Never use such a build at an event: it keeps
+// its reader off until the test runner turns it on.
+//
+// Portable, so tools/rig can run the same code in its simulator.
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "LineBuffer.h"
+#include "SpotWriter.h"
+
+// What the test rig needs from the board it runs on.
+class TestRigBoard {
+ public:
+  virtual ~TestRigBoard() = default;
+  virtual void setField(bool on) = 0;
+  virtual bool readerReady() = 0;
+  // Selects and reads the tag this many times and returns the successes.
+  virtual uint32_t countReads(uint32_t attempts) = 0;
+  virtual void forgetConfig() = 0;
+  virtual void restart() = 0;
+  virtual void say(const char* line) = 0;
+};
+
+// Passes page access on to the reader, and can switch the reader off after a
+// chosen number of page writes. To the box that looks like a lifted wand.
+class TestRig : public TagPages {
+ public:
+  TestRig(TagPages& pages, TestRigBoard& board) : pages_(pages), board_(board) {}
+
+  bool wandPresent() const { return present_; }
+
+  bool read(uint8_t firstPage, uint8_t out[16]) override {
+    return present_ && pages_.read(firstPage, out);
+  }
+
+  bool write(uint8_t page, const uint8_t data[4]) override {
+    if (!present_) return false;
+    if (liftArmed_ && writes_ >= liftAfter_) {
+      lift();
+      return false;
+    }
+    if (!pages_.write(page, data)) return false;
+    ++writes_;
+    if (liftArmed_ && writes_ >= liftAfter_) lift();
+    return true;
+  }
+
+  // Returns false when the line is not a test command.
+  bool handleCommand(const char* line, size_t length) {
+    constexpr char kPrefix[] = "test:";
+    constexpr size_t kPrefixLength = sizeof(kPrefix) - 1;
+    if (length < kPrefixLength || memcmp(line, kPrefix, kPrefixLength) != 0) {
+      return false;
+    }
+    const char* command = line + kPrefixLength;
+    const size_t commandLength = length - kPrefixLength;
+    uint32_t value = 0;
+    char reply[48];
+
+    if (is(command, commandLength, "hello")) {
+      board_.say(board_.readerReady() ? "TEST:OK hello reader=ok"
+                                      : "TEST:OK hello reader=missing");
+    } else if (is(command, commandLength, "present")) {
+      writes_ = 0;
+      present_ = true;
+      board_.setField(true);
+      board_.say("TEST:OK present");
+    } else if (is(command, commandLength, "away")) {
+      present_ = false;
+      liftArmed_ = false;
+      board_.setField(false);
+      board_.say("TEST:OK away");
+    } else if (is(command, commandLength, "writes")) {
+      snprintf(reply, sizeof(reply), "TEST:OK writes %lu",
+               static_cast<unsigned long>(writes_));
+      board_.say(reply);
+    } else if (number(command, commandLength, "liftAfter:", 0, 1000, &value)) {
+      liftAfter_ = value;
+      liftArmed_ = true;
+      board_.say("TEST:OK liftAfter");
+    } else if (number(command, commandLength, "signal:", 1, 200, &value)) {
+      const uint32_t good = board_.countReads(value);
+      board_.setField(present_);
+      snprintf(reply, sizeof(reply), "TEST:OK signal %lu/%lu",
+               static_cast<unsigned long>(good),
+               static_cast<unsigned long>(value));
+      board_.say(reply);
+    } else if (is(command, commandLength, "forgetConfig")) {
+      board_.forgetConfig();
+      board_.say("TEST:OK forgetConfig");
+    } else if (is(command, commandLength, "restart")) {
+      board_.say("TEST:OK restart");
+      board_.restart();
+    } else {
+      board_.say("TEST:ERROR unknown command");
+    }
+    return true;
+  }
+
+ private:
+  static bool is(const char* text, size_t length, const char* expected) {
+    return length == strlen(expected) && memcmp(text, expected, length) == 0;
+  }
+
+  static bool number(const char* text, size_t length, const char* name,
+                     uint32_t low, uint32_t high, uint32_t* value) {
+    const size_t nameLength = strlen(name);
+    return length > nameLength && memcmp(text, name, nameLength) == 0 &&
+           parseStrictUint(text + nameLength, length - nameLength, low, high,
+                           value);
+  }
+
+  void lift() {
+    present_ = false;
+    liftArmed_ = false;
+    board_.setField(false);
+    char line[40];
+    snprintf(line, sizeof(line), "TEST:LIFTED after %lu",
+             static_cast<unsigned long>(writes_));
+    board_.say(line);
+  }
+
+  TagPages& pages_;
+  TestRigBoard& board_;
+  bool present_ = false;
+  bool liftArmed_ = false;
+  uint32_t liftAfter_ = 0;
+  uint32_t writes_ = 0;
+};
+
+#endif

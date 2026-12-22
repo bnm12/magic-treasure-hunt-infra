@@ -24,18 +24,20 @@ npm run generate:fixtures
 ```
 
 - `npm install` installs the website workspace dependencies and the pinned `@zigc/cli` host compiler.
-- `npm test` runs `npm run test:website` for Vitest and `npm run test:native` for the native C++ tests compiled with Zig. Neither suite requires a browser or physical hardware.
+- `npm test` runs `npm run test:website` for Vitest, `npm run test:native` for the native C++ tests compiled with Zig, and `npm run test:rig` for the simulated hardware tests. None of them requires a browser or physical hardware.
 - `npm run dev` starts the Vite HTTPS dev server using `mkcert` on port 5173. Restart it if you add a new hunt year folder under `website/public/hunts/`.
 - `npm run build` type-checks the `.ts` and `.vue` files with `vue-tsc` and builds the static site into `website/dist/`, including both the main website and `/management/`.
 - `npm run generate:fixtures` regenerates `arduino/esp32/native/generated/wand_fixtures.h` from `website/src/utils/test-fixtures/wand-ledger-codec.json`. Run it after changing the shared fixture file.
 
 The native test runner in `tools/run-wand-native-tests.mjs` compiles and runs `WandNdefCodec.cpp`, `SpotWriter.cpp`, and `LineBuffer.h` without Arduino, BLE, EEPROM, or JSON dependencies. `spot_writer_test.cpp` simulates lifting a wand after every page write and checks that the next tap completes it.
 
+`npm run test:rig` runs the hardware test scenarios against a simulator. With the two test boards plugged in, the same scenarios run on real hardware; see [hardware-test-rig.md](hardware-test-rig.md).
+
 ## Deployment and localization
 
 Pushing changes to `website/**`, `package.json`, or `package-lock.json` on `main` triggers `.github/workflows/website-static.yml`, which runs `npm ci --include=optional`, `npm test`, and `npm run build`, then deploys `website/dist` to GitHub Pages. Pull requests run the same checks without deploying.
 
-Changes under `arduino/**` or `tools/**` trigger `.github/workflows/firmware.yml`, which runs the native tests and compiles the firmware with ESP32 core 3.3.7. It never deploys.
+Changes under `arduino/**` or `tools/**` trigger `.github/workflows/firmware.yml`, which runs the native and simulated rig tests and compiles the spot box firmware with ESP32 core 3.3.7, its test build, and the test helper firmware. It never deploys.
 
 UI translations live in `website/src/locales/en.json` and `website/src/locales/da.json`, with English as the current UI fallback. Keep key sets identical across locale files. Hunt titles, spot names, hints, and images live in `website/public/hunts/<YYYY>/`; see [`website/public/hunts/README.md`](../../website/public/hunts/README.md).
 
