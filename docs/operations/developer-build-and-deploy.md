@@ -26,7 +26,7 @@ npm run generate:fixtures
 - `npm install` installs the website workspace dependencies and the pinned `@zigc/cli` host compiler.
 - `npm test` runs `npm run test:website` for Vitest and `npm run test:native` for the native C++ tests compiled with Zig. Neither suite requires a browser or physical hardware.
 - `npm run dev` starts the Vite HTTPS dev server using `mkcert` on port 5173. Restart it if you add a new hunt year folder under `website/public/hunts/`.
-- `npm run build` type-checks the `.ts` files with `tsc` (not the code inside `.vue` files) and builds the static site into `website/dist/`, including both the main website and `/management/`.
+- `npm run build` type-checks the `.ts` and `.vue` files with `vue-tsc` and builds the static site into `website/dist/`, including both the main website and `/management/`.
 - `npm run generate:fixtures` regenerates `arduino/esp32/native/generated/wand_fixtures.h` from `website/src/utils/test-fixtures/wand-ledger-codec.json`. Run it after changing the shared fixture file.
 
 The native test runner in `tools/run-wand-native-tests.mjs` compiles and runs `WandNdefCodec.cpp`, `SpotWriter.cpp`, and `LineBuffer.h` without Arduino, BLE, EEPROM, or JSON dependencies. `spot_writer_test.cpp` simulates lifting a wand after every page write and checks that the next tap completes it.
