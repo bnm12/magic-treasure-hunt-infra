@@ -70,7 +70,7 @@
         ]
       },
       {
-        "recordType": "x-hunt-meta",
+        "recordType": "x-hunt:meta",
         "data": [
           7,
           234,
@@ -127,7 +127,7 @@
         ]
       },
       {
-        "recordType": "x-hunt-meta",
+        "recordType": "x-hunt:meta",
         "data": [
           7,
           234,
@@ -141,7 +141,7 @@
       "metadata-malformed"
     ]
   },
-  "websiteMime": {
+  "mimeFormIsOpaque": {
     "records": [
       {
         "recordType": "url",
@@ -180,7 +180,7 @@
       },
       {
         "recordType": "mime",
-        "mediaType": "x-hunt-meta",
+        "mediaType": "x-hunt:meta",
         "data": [
           7,
           234,
@@ -190,13 +190,7 @@
           97
         ]
       }
-    ],
-    "expectedHunts": {
-      "2026": [
-        1,
-        2
-      ]
-    }
+    ]
   },
   "repairKeepsValidSameYear": {
     "records": [
@@ -228,7 +222,7 @@
         ]
       },
       {
-        "recordType": "x-hunt-meta",
+        "recordType": "x-hunt:meta",
         "data": [
           7,
           234,
@@ -248,7 +242,7 @@
       "url",
       "x-hunt-invalid:2026",
       "x-hunt:2026",
-      "x-hunt-meta"
+      "x-hunt:meta"
     ],
     "expectedSpotPayload": [
       0,
@@ -278,7 +272,7 @@
         ]
       },
       {
-        "recordType": "x-hunt-meta",
+        "recordType": "x-hunt:meta",
         "data": [
           7,
           234,
@@ -292,7 +286,7 @@
     "expectedHuntRecordTypes": [
       "url",
       "x-hunt-invalid:2026",
-      "x-hunt-meta",
+      "x-hunt:meta",
       "x-hunt:2026"
     ],
     "expectedSpotPayload": [
@@ -314,7 +308,7 @@
           "data": []
         },
         {
-          "recordType": "x-hunt-meta",
+          "recordType": "x-hunt:meta",
           "data": [
             7,
             234,
@@ -458,7 +452,7 @@
           "data": []
         },
         {
-          "recordType": "x-hunt-meta",
+          "recordType": "x-hunt:meta",
           "data": [
             7,
             234,

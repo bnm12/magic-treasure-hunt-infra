@@ -198,7 +198,7 @@ void testAliasesAndWriteProtection() {
   RawBuilder oneSpot;
   const uint8_t meta[] = {7, 234, 3, 'A', 'd', 'a'};
   oneSpot.add("record-1", 0x05, nullptr, 0);
-  oneSpot.add("x-hunt-meta", 0x02, meta, sizeof(meta));
+  oneSpot.add("x-hunt:meta", 0x04, meta, sizeof(meta));
   oneSpot.finish();
   size_t oneLength = 0;
   check(planSpotWrite(oneSpot.bytes, oneSpot.length, 2026, 1, parseStorage,
@@ -222,31 +222,31 @@ void testValidationAndRefusal() {
 
   RawBuilder duplicate;
   duplicate.add("record-1", 0x05, nullptr, 0);
-  duplicate.add("x-hunt-meta", 0x02, validMeta, sizeof(validMeta));
-  duplicate.add("x-hunt-meta", 0x02, validMeta, sizeof(validMeta));
+  duplicate.add("x-hunt:meta", 0x04, validMeta, sizeof(validMeta));
+  duplicate.add("x-hunt:meta", 0x04, validMeta, sizeof(validMeta));
   duplicate.finish();
 
   RawBuilder conflicting;
   const uint8_t otherMeta[] = {7, 235, 3, 'A', 'd', 'a'};
   conflicting.add("record-1", 0x05, nullptr, 0);
-  conflicting.add("x-hunt-meta", 0x02, validMeta, sizeof(validMeta));
-  conflicting.add("x-hunt-meta", 0x02, otherMeta, sizeof(otherMeta));
+  conflicting.add("x-hunt:meta", 0x04, validMeta, sizeof(validMeta));
+  conflicting.add("x-hunt:meta", 0x04, otherMeta, sizeof(otherMeta));
   conflicting.finish();
 
   RawBuilder malformed;
   malformed.add("record-1", 0x05, nullptr, 0);
-  malformed.add("x-hunt-meta", 0x02, malformedLength, sizeof(malformedLength));
+  malformed.add("x-hunt:meta", 0x04, malformedLength, sizeof(malformedLength));
   malformed.finish();
 
   RawBuilder utf8;
   utf8.add("record-1", 0x05, nullptr, 0);
-  utf8.add("x-hunt-meta", 0x02, invalidUtf8, sizeof(invalidUtf8));
+  utf8.add("x-hunt:meta", 0x04, invalidUtf8, sizeof(invalidUtf8));
   utf8.finish();
 
   RawBuilder validSpot;
   validSpot.add("record-1", 0x05, nullptr, 0);
-  validSpot.add("x-hunt-meta", 0x02, validMeta, sizeof(validMeta));
-  validSpot.add("x-hunt:2026", 0x02, hunt, sizeof(hunt));
+  validSpot.add("x-hunt:meta", 0x04, validMeta, sizeof(validMeta));
+  validSpot.add("x-hunt:2026", 0x04, hunt, sizeof(hunt));
   validSpot.finish();
 
   const RawBuilder* cases[] = {&duplicate, &conflicting, &malformed, &utf8};
@@ -349,9 +349,9 @@ void testNonTargetDuplicateMerge() {
   const uint8_t secondMask[] = {0, 0, 0, 0, 0, 0, 0, 16};
   RawBuilder input;
   input.add("record-1", 0x05, nullptr, 0);
-  input.add("x-hunt:2025", 0x02, firstMask, sizeof(firstMask));
-  input.add("x-hunt:2025", 0x02, secondMask, sizeof(secondMask));
-  input.add("x-hunt-meta", 0x02, metadata, sizeof(metadata));
+  input.add("x-hunt:2025", 0x04, firstMask, sizeof(firstMask));
+  input.add("x-hunt:2025", 0x04, secondMask, sizeof(secondMask));
+  input.add("x-hunt:meta", 0x04, metadata, sizeof(metadata));
   input.finish();
 
   uint8_t parseStorage[kMaxMessageBytes] = {0};
@@ -372,6 +372,19 @@ void testNonTargetDuplicateMerge() {
   const int huntIndex = read.huntCount > 0 && read.hunts[0].year == 2025 ? 0 : 1;
   check(huntIndex >= 0 && read.hunts[huntIndex].mask == 24,
         "non-target duplicate hunt year remains OR-merged");
+}
+
+void testMimeFormIsOpaque() {
+  uint8_t storage[kMaxMessageBytes] = {0};
+  Message message;
+  check(parseMessage(WandFixtures::mimeFormIsOpaqueFixture.data,
+                     WandFixtures::mimeFormIsOpaqueFixture.length, &message,
+                     storage),
+        "MIME form fixture parses");
+  LedgerRead read;
+  check(inspect(&message, &read) == kOk && read.huntCount == 0 &&
+            read.metadataStatus == kMetadataStatusMissing,
+        "owned names in MIME records are not hunt state");
 }
 
 void testSemanticReadback() {
@@ -400,6 +413,7 @@ int main() {
   testValidationAndRefusal();
   testRepairOrderingAndCapacity();
   testNonTargetDuplicateMerge();
+  testMimeFormIsOpaque();
   testSemanticReadback();
   if (failures != 0) {
     fprintf(stderr, "%d native wand codec test(s) failed.\n", failures);

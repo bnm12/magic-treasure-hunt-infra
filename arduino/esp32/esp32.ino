@@ -272,7 +272,7 @@ bool writeSpotToTag(uint8_t* uid, uint8_t uidLength) {
       CombiSerial.println("Existing tag data is unreadable; refusing write to avoid data loss.");
       return false;
     }
-    CombiSerial.println("ERROR: Blank tag detected; missing wand metadata (x-hunt-meta). Refusing write.");
+    CombiSerial.println("ERROR: Blank tag detected; missing wand metadata (x-hunt:meta). Refusing write.");
     return false;
   }
   (void)uid;

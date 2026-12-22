@@ -1,7 +1,7 @@
 # Wand NFC data contract
 
 This is the canonical wire contract for wand NDEF data. The website and the
-future ESP32 adapter use the same normalized ledger codec. The codec is a
+ESP32 spot writer implement the same normalized ledger codec. The codec is a
 semantic seam: Web NFC records are normalized before interpretation and output
 is canonicalized, so a browser cannot promise byte-for-byte preservation of
 the original NDEF serialization.
@@ -15,14 +15,13 @@ through the normalized form: `recordType`, `mediaType`, `id`, `encoding`,
 Output may use a different NDEF serialization while preserving those
 semantics.
 
-Records after Record 1 are discovered by exact logical owned type. The
-adapter-neutral form may carry the owned value directly in `recordType`;
-Web NFC represents these same values as `recordType: "mime"` with the value in
-`mediaType`:
+Records after Record 1 are discovered by exact owned type. Owned records are
+NFC Forum external type records (TNF 4). Web NFC exposes the type directly in
+`recordType`, with no `mediaType`:
 
-| Exact logical type | Owner | Rule |
+| Exact external type | Owner | Rule |
 | --- | --- | --- |
-| `x-hunt-meta` | Setup and spot writers | Validates dependent hunt writes |
+| `x-hunt:meta` | Setup and spot writers | Validates dependent hunt writes |
 | `x-hunt:<YYYY>` | Spot writers | One canonical record per hunt year |
 | Anything else | Existing record owner | Preserve as an opaque record |
 
@@ -33,8 +32,7 @@ retain their relative order during canonical rewrites.
 
 ### Wand metadata
 
-- Logical type: exactly `x-hunt-meta`
-- Website Web NFC shape: `recordType: "mime"`, `mediaType: "x-hunt-meta"`
+- External type: exactly `x-hunt:meta`
 - Payload:
   - Bytes 0-1: creation year, unsigned 16-bit big-endian
   - Byte 2: owner-name length in UTF-8 bytes, from 0 through 127
@@ -46,8 +44,7 @@ and write gate, not cryptographic authentication.
 
 ### Hunt records
 
-- Logical type: exactly `x-hunt:<YYYY>`
-- Website Web NFC shape: `recordType: "mime"`, `mediaType: "x-hunt:<YYYY>"`
+- External type: exactly `x-hunt:<YYYY>`
 - `<YYYY>` is exactly four ASCII decimal digits
 - Payload: exactly 8 bytes, an unsigned 64-bit big-endian spot mask
 - Spot IDs: 1 through 64, with bit index `spotId - 1`
@@ -56,8 +53,9 @@ Year syntax is the only structural year validation in the codec. Application
 policy owns supported and current year ranges. Metadata creation years are
 uint16 values and are not restricted to the application's hunt-year range.
 
-Aliases such as `mediaType: "application/x-hunt:2026"` and
-`x-hunt-invalid:<YYYY>` are unrelated opaque records. They are never
+MIME records are never owned, even when their media type is
+`x-hunt:<YYYY>` or `application/x-hunt:<YYYY>`. They and
+`x-hunt-invalid:<YYYY>` records are unrelated opaque records. They are never
 interpreted as hunt state.
 
 ## Read behavior
@@ -74,7 +72,7 @@ using bitwise OR. Invalid exact payloads do not contribute bits.
 ## Write behavior
 
 All website spot writes, including `unlockTestSpot`, require exactly one valid
-`x-hunt-meta` record. Missing metadata, malformed metadata, duplicate metadata,
+`x-hunt:meta` record. Missing metadata, malformed metadata, duplicate metadata,
 and conflicting metadata block the write. Metadata is never invented; wand
 initialization is an explicit operation.
 
@@ -100,9 +98,9 @@ Record 1 writes do not modify hunt state and do not require metadata. The main
 website remains read-only for hunt state; management and debug writes use the
 same codec gate.
 
-## Staged implementation
+## Implementation
 
-The website and current ESP32 target now share the language-neutral fixture
+The website and current ESP32 target share the language-neutral fixture
 source. The website uses the adapter-neutral TypeScript codec, while the
 ESP32-C3 spot writer uses the portable pure C++ codec and generated native
 conformance vectors. NFC session lifecycle coordination remains in
@@ -121,7 +119,7 @@ coupling permit a safe complete write.
 ## Invariants
 
 1. Record 1 remains user-controlled and is never interpreted as hunt state.
-2. Exact owned types are only `x-hunt:<YYYY>` and `x-hunt-meta`.
+2. Exact owned external types are only `x-hunt:<YYYY>` and `x-hunt:meta`.
 3. At most one canonical hunt record exists for each year after a rewrite.
 4. Hunt payloads are exactly 8 bytes.
 5. Hunt spot IDs are limited to 1-64.

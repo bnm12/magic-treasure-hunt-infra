@@ -130,7 +130,7 @@ Use Chrome on Android over a secure origin or localhost. iPhone and unsupported 
 
 ### Spot refuses a wand
 
-Initialize the wand first. A missing or malformed `x-hunt-meta` record is an intentional write gate.
+Initialize the wand first. A missing or malformed `x-hunt:meta` record is an intentional write gate.
 
 ### Write is refused after an unstable read
 

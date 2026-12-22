@@ -20,7 +20,7 @@ function bytesForRecord(record) {
   if (record.recordType === "url") {
     return { tnf: 0x01, type: Buffer.from("U"), id: [] };
   }
-  return { tnf: 0x02, type: Buffer.from(record.recordType), id: [] };
+  return { tnf: 0x04, type: Buffer.from(record.recordType), id: [] };
 }
 
 function encodeMessage(records) {

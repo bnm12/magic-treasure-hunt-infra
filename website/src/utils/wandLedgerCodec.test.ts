@@ -50,27 +50,12 @@ describe("wand ledger codec", () => {
     );
   });
 
-  it("recognizes and emits the website MIME representation", () => {
-    const input = fixtureRecords(fixtures.websiteMime.records);
-    const normalized = normalizeNfcRecords(input);
-    const result = decodeWandRecords(normalized);
+  it("keeps owned names in MIME records opaque", () => {
+    const input = fixtureRecords(fixtures.mimeFormIsOpaque.records);
+    const result = decodeWandRecords(normalizeNfcRecords(input));
 
-    expect(result.hunts).toEqual(fixtures.websiteMime.expectedHunts);
-    expect(result.metadataStatus).toBe("valid");
-
-    const plan = buildWandWritePlan(normalized, {
-      kind: "spot",
-      year: 2026,
-      spotId: 3,
-    });
-    expect(plan.records[1]).toMatchObject({
-      recordType: "mime",
-      mediaType: "x-hunt:2026",
-    });
-    expect(plan.records[2]).toMatchObject({
-      recordType: "mime",
-      mediaType: "x-hunt-meta",
-    });
+    expect(result.hunts).toEqual({});
+    expect(result.metadataStatus).toBe("missing");
   });
 
   it("leaves hunt records untouched for a Record 1 write", () => {
@@ -95,7 +80,7 @@ describe("wand ledger codec", () => {
         data: new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1]).buffer,
       },
       {
-        recordType: "x-hunt-meta",
+        recordType: "x-hunt:meta",
         data: new Uint8Array([7, 234, 3, 65, 100, 97]).buffer,
       },
     ]);
@@ -148,7 +133,7 @@ describe("wand ledger codec", () => {
     expect(plan.records.map((record) => record.recordType)).toEqual([
       "url",
       "x-hunt-invalid:2026",
-      "x-hunt-meta",
+      "x-hunt:meta",
       "x-hunt:2025",
     ]);
   });
@@ -167,8 +152,8 @@ describe("wand ledger codec", () => {
 
     const duplicateMetadata = fixtureRecords([
       { recordType: "url", data: [] },
-      { recordType: "x-hunt-meta", data: [7, 234, 3, 65, 100, 97] },
-      { recordType: "x-hunt-meta", data: [7, 234, 3, 65, 100, 97] },
+      { recordType: "x-hunt:meta", data: [7, 234, 3, 65, 100, 97] },
+      { recordType: "x-hunt:meta", data: [7, 234, 3, 65, 100, 97] },
     ]);
     expect(() =>
       buildWandWritePlan(normalizeNfcRecords(duplicateMetadata), {
@@ -213,16 +198,16 @@ describe("wand ledger codec", () => {
       .toBe("malformed");
   });
 
-  it("initializes metadata as a website MIME record", () => {
+  it("initializes metadata as an external record", () => {
     const plan = buildInitializationWritePlan(
       normalizeNfcRecords([{ recordType: "url", data: new ArrayBuffer(0) }])[0]!,
       "Ada",
       2026,
     );
 
-    expect(plan.records[1]).toMatchObject({
-      recordType: "mime",
-      mediaType: "x-hunt-meta",
+    expect(plan.records[1]).toEqual({
+      recordType: "x-hunt:meta",
+      data: new Uint8Array([7, 234, 3, 65, 100, 97]),
     });
   });
 

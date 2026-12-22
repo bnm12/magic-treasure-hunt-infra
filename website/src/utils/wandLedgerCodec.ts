@@ -1,13 +1,12 @@
 import type { NfcRecord } from "../composables/nfcSession";
 
 const HUNT_RECORD_PATTERN = /^x-hunt:([0-9]{4})$/;
-const METADATA_RECORD_TYPE = "x-hunt-meta";
+const METADATA_RECORD_TYPE = "x-hunt:meta";
 const HUNT_PAYLOAD_LENGTH = 8;
 
-type OwnedRepresentation = "direct" | "mime";
 export type LogicalOwnedType =
-  | { kind: "metadata"; representation: OwnedRepresentation }
-  | { kind: "hunt"; year: number; representation: OwnedRepresentation };
+  | { kind: "metadata" }
+  | { kind: "hunt"; year: number };
 
 export interface NormalizedNfcRecord {
   recordType: string;
@@ -261,43 +260,13 @@ export function toNdefRecordInit(
 export function logicalOwnedType(
   record: NormalizedNfcRecord,
 ): LogicalOwnedType | null {
-  if (record.recordType === "mime") {
-    if (record.mediaType === METADATA_RECORD_TYPE) {
-      return { kind: "metadata", representation: "mime" };
-    }
-    const mimeMatch = record.mediaType
-      ? HUNT_RECORD_PATTERN.exec(record.mediaType)
-      : null;
-    return mimeMatch
-      ? {
-          kind: "hunt",
-          year: Number(mimeMatch[1]),
-          representation: "mime",
-        }
-      : null;
-  }
-
-  if (record.recordType === METADATA_RECORD_TYPE) {
-    return { kind: "metadata", representation: "direct" };
-  }
-  const directMatch = HUNT_RECORD_PATTERN.exec(record.recordType);
-  return directMatch
-    ? {
-        kind: "hunt",
-        year: Number(directMatch[1]),
-        representation: "direct",
-      }
-    : null;
+  if (record.recordType === METADATA_RECORD_TYPE) return { kind: "metadata" };
+  const match = HUNT_RECORD_PATTERN.exec(record.recordType);
+  return match ? { kind: "hunt", year: Number(match[1]) } : null;
 }
 
-function preferredRepresentation(
-  records: readonly NormalizedNfcRecord[],
-): OwnedRepresentation {
-  for (let index = 1; index < records.length; index += 1) {
-    const ownedType = records[index] ? logicalOwnedType(records[index]) : null;
-    if (ownedType) return ownedType.representation;
-  }
-  return "direct";
+function huntRecordType(year: number): string {
+  return `x-hunt:${year.toString().padStart(4, "0")}`;
 }
 
 function decodeHuntMask(data: Uint8Array): bigint | null {
@@ -547,19 +516,12 @@ function canonicalHuntRecord(
   source: NormalizedNfcRecord,
   year: number,
   mask: bigint,
-  representation: OwnedRepresentation,
 ): NormalizedNfcRecord {
-  const result = copyRecord(source);
-  const type = `x-hunt:${year.toString().padStart(4, "0")}`;
-  if (representation === "mime") {
-    result.recordType = "mime";
-    result.mediaType = type;
-  } else {
-    result.recordType = type;
-    delete result.mediaType;
-  }
-  result.data = maskToBytes(mask);
-  return result;
+  return {
+    ...copyRecord(source),
+    recordType: huntRecordType(year),
+    data: maskToBytes(mask),
+  };
 }
 
 function canonicalizeHunts(
@@ -573,10 +535,8 @@ function canonicalizeHunts(
 } {
   const masks = new Map<number, bigint>();
   const firstRecords = new Map<number, NormalizedNfcRecord>();
-  const firstRepresentations = new Map<number, OwnedRepresentation>();
   const diagnostics: WandDiagnostic[] = [];
   const repairs: WandRepairAction[] = [];
-  const defaultRepresentation = preferredRepresentation(records);
 
   for (let index = 1; index < records.length; index += 1) {
     const record = records[index];
@@ -588,9 +548,6 @@ function canonicalizeHunts(
     if (mask === null) continue;
     masks.set(year, (masks.get(year) ?? 0n) | mask);
     if (!firstRecords.has(year)) firstRecords.set(year, record);
-    if (!firstRepresentations.has(year)) {
-      firstRepresentations.set(year, ownedType.representation);
-    }
   }
 
   if (targetYear !== undefined && targetSpotId !== undefined) {
@@ -615,15 +572,7 @@ function canonicalizeHunts(
       const mask = decodeHuntMask(record.data);
       if (mask === null) {
         const repairedType = `x-hunt-invalid:${year.toString().padStart(4, "0")}`;
-        const repairedRecord = copyRecord(record);
-        if (ownedType.representation === "mime") {
-          repairedRecord.recordType = "mime";
-          repairedRecord.mediaType = repairedType;
-        } else {
-          repairedRecord.recordType = repairedType;
-          delete repairedRecord.mediaType;
-        }
-        output.push(repairedRecord);
+        output.push({ ...copyRecord(record), recordType: repairedType });
         repairs.push({
           recordIndex: index,
           year,
@@ -645,7 +594,6 @@ function canonicalizeHunts(
           firstRecords.get(year) ?? record,
           year,
           masks.get(year) ?? mask,
-          firstRepresentations.get(year) ?? ownedType.representation,
         ),
       );
       continue;
@@ -655,21 +603,10 @@ function canonicalizeHunts(
   }
 
   if (targetYear !== undefined && !emittedYears.has(targetYear)) {
-    const targetType = `x-hunt:${targetYear.toString().padStart(4, "0")}`;
-    const representation =
-      firstRepresentations.get(targetYear) ?? defaultRepresentation;
-    const freshRecord: NormalizedNfcRecord =
-      representation === "mime"
-        ? {
-            recordType: "mime",
-            mediaType: targetType,
-            data: maskToBytes(masks.get(targetYear) ?? 0n),
-          }
-        : {
-            recordType: targetType,
-            data: maskToBytes(masks.get(targetYear) ?? 0n),
-          };
-    output.push(freshRecord);
+    output.push({
+      recordType: huntRecordType(targetYear),
+      data: maskToBytes(masks.get(targetYear) ?? 0n),
+    });
     emittedYears.add(targetYear);
   }
 
@@ -680,7 +617,7 @@ function requireValidMetadata(read: WandLedgerRead): void {
   if (read.metadataStatus === "valid") return;
   throw new WandCodecError(
     "metadata-required",
-    "Exactly one valid x-hunt-meta record is required before a wand spot write.",
+    "Exactly one valid x-hunt:meta record is required before a wand spot write.",
     read.diagnostics,
   );
 }
@@ -739,8 +676,7 @@ export function buildInitializationWritePlan(
   const records: NormalizedNfcRecord[] = [
     copyRecord(record1),
     {
-      recordType: "mime",
-      mediaType: METADATA_RECORD_TYPE,
+      recordType: METADATA_RECORD_TYPE,
       data: encodeMetadata(ownerName, creationYear),
     },
   ];

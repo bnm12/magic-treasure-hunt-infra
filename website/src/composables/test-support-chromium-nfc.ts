@@ -41,7 +41,11 @@ class ChromiumRecord {
   }
 }
 
-function acceptWrite(init: NDEFRecordInit, slashlessMime: boolean): TagRecord {
+// Simplified from Chromium's IsValidExternalType: "domain:type".
+const EXTERNAL_TYPE = /^[a-z0-9.-]+:[a-zA-Z0-9:!()+,\-=@;$_*'.]+$/;
+const STANDARD_TYPES = ["mime", "text", "unknown"];
+
+function acceptWrite(init: NDEFRecordInit): TagRecord {
   // WebIDL ignores undefined members but converts null to the string "null".
   const text = (value: unknown) =>
     value === undefined ? undefined : String(value);
@@ -68,16 +72,16 @@ function acceptWrite(init: NDEFRecordInit, slashlessMime: boolean): TagRecord {
   }
   // Since 2026-06-04 Chromium blanks MIME types without a slash, and Android
   // then refuses to build the record.
-  if (recordType === "mime" && !mediaType?.includes("/") && !slashlessMime) {
+  if (recordType === "mime" && !mediaType?.includes("/")) {
     throw new DOMException("mimeType is empty", "NetworkError");
+  }
+  if (!STANDARD_TYPES.includes(recordType) && !EXTERNAL_TYPE.test(recordType)) {
+    throw new TypeError(`Invalid NDEFRecord type: '${recordType}'`);
   }
   return { recordType, mediaType, id: text(init.id), data: new Uint8Array(data) };
 }
 
-export function createChromiumNfc(
-  tag: TagRecord[],
-  { slashlessMime = false } = {},
-) {
+export function createChromiumNfc(tag: TagRecord[]) {
   const nfc = {
     tag,
     tap: () => {},
@@ -97,7 +101,7 @@ export function createChromiumNfc(
       }
 
       async write(message: NDEFMessageInit): Promise<void> {
-        nfc.tag = message.records.map((r) => acceptWrite(r, slashlessMime));
+        nfc.tag = message.records.map(acceptWrite);
       }
     },
   };
