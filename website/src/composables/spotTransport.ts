@@ -1,5 +1,7 @@
 import { ref, type Ref } from "vue";
 
+const MAX_RECEIVED_TEXT_LENGTH = 16_384;
+
 export type SpotTransportMode = "serial" | "bluetooth";
 
 export interface SpotByteChannel {
@@ -23,8 +25,36 @@ export interface SpotTransport {
 
 type ChannelFactory = () => SpotByteChannel;
 
-function errorMessage(error: unknown): string {
+export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export function createChannelEvents() {
+  const dataListeners = new Set<(bytes: Uint8Array) => void>();
+  const disconnectListeners = new Set<(error?: unknown) => void>();
+  let disconnectNotified = false;
+
+  return {
+    emitData(bytes: Uint8Array): void {
+      for (const listener of dataListeners) listener(bytes);
+    },
+    emitDisconnect(error?: unknown): void {
+      if (disconnectNotified) return;
+      disconnectNotified = true;
+      for (const listener of disconnectListeners) listener(error);
+    },
+    resetDisconnect(): void {
+      disconnectNotified = false;
+    },
+    onData(listener: (bytes: Uint8Array) => void): () => void {
+      dataListeners.add(listener);
+      return () => dataListeners.delete(listener);
+    },
+    onDisconnect(listener: (error?: unknown) => void): () => void {
+      disconnectListeners.add(listener);
+      return () => disconnectListeners.delete(listener);
+    },
+  };
 }
 
 function commandLine(command: string): string {
@@ -69,24 +99,25 @@ export function createSpotTransport(
     if (activeChannel !== channel) return;
 
     const text = decoder.decode(bytes, { stream: true });
-    receivedText.value += text;
+    const nextText = receivedText.value + text;
+    receivedText.value =
+      nextText.length > MAX_RECEIVED_TEXT_LENGTH
+        ? nextText.slice(-MAX_RECEIVED_TEXT_LENGTH)
+        : nextText;
     pendingLine += text;
 
     let newlineIndex = pendingLine.indexOf("\n");
     while (newlineIndex >= 0) {
       const rawLine = pendingLine.slice(0, newlineIndex);
       pendingLine = pendingLine.slice(newlineIndex + 1);
-      const line = rawLine.endsWith("\r")
-        ? rawLine.slice(0, -1)
-        : rawLine;
+      const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
       for (const listener of lineListeners) listener(line);
       newlineIndex = pendingLine.indexOf("\n");
     }
   }
 
   async function closeChannel(channel: SpotByteChannel): Promise<void> {
-    const isActive = activeChannel === channel;
-    if (isActive) detach(channel);
+    if (activeChannel === channel) detach(channel);
     await channel.close();
   }
 
@@ -94,6 +125,7 @@ export function createSpotTransport(
     const generation = ++connectionGeneration;
     const previousChannel = activeChannel;
     if (previousChannel) await closeChannel(previousChannel);
+    if (generation !== connectionGeneration) return;
 
     error.value = "";
     resetDecoder();
@@ -128,14 +160,19 @@ export function createSpotTransport(
       if (activeChannel === channel) detach(channel);
       else cleanup();
 
+      const isCurrent = generation === connectionGeneration;
       try {
         await channel.close();
       } catch (closeError) {
-        error.value = `Connection failed: ${errorMessage(connectError)}; cleanup failed: ${errorMessage(closeError)}`;
+        if (isCurrent) {
+          error.value = `Connection failed: ${errorMessage(connectError)}; cleanup failed: ${errorMessage(closeError)}`;
+        }
         return;
       }
 
-      error.value = `Connection failed: ${errorMessage(connectError)}`;
+      if (isCurrent) {
+        error.value = `Connection failed: ${errorMessage(connectError)}`;
+      }
     }
   }
 
