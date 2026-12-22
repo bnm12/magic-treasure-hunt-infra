@@ -1,84 +1,61 @@
 # Developer build and deploy
 
-This runbook covers website development, current spot-writer setup, and deployment checks. For event preparation and child-facing support, use [organiser-runbook.md](organiser-runbook.md).
+This guide covers website development, automated tests, ESP32-C3 firmware builds, and deployment. For non-technical event setup and volunteer support, see [organiser-runbook.md](organiser-runbook.md). For hardware targets and retired platforms, see [vision-and-wand-hardware.md](../reference/vision-and-wand-hardware.md).
 
 ## Prerequisites
 
-- Node.js and npm for the website
-- Arduino CLI for firmware
-- Chrome on Android for Web NFC scanning
-- A LOLIN C3 Mini (ESP32-C3), PN532 reader, USB-C cable, and NTAG216 test tags
-- No supported Wemos D1 Mini / ESP8266 deployment; those paths are retired and historical source remains in Git history only
+- Node.js and npm for the website and native host tests.
+- Arduino CLI with the ESP32 board package for spot box firmware.
+- Chrome on Android for Web NFC testing.
+- A LOLIN C3 Mini, a PN532 reader, a USB-C cable, and NTAG216 test tags.
 
-## Website and codec tests
+## Website and native codec commands
 
-From the repository root:
+Run these commands from the repository root:
 
 ```bash
 npm install
 npm test
+npm run test:website
+npm run test:native
 npm run build
 npm run dev
-```
-
-The root workspace installs the website dependencies and the pinned portable
-Zig host compiler. `npm test` runs the website Vitest contract tests followed
-by the native C++ wand codec conformance tests. The suite does not require a
-browser, Web NFC hardware, or browser automation.
-
-The dev server is for local browser testing. Production output is the static
-`dist/` directory. The main website and management app are separate entry
-points in the same build. Run only the website tests with
-`npm run test:website`, or only the native firmware tests with
-`npm run test:native`.
-
-The website fixture at
-`website/src/utils/test-fixtures/wand-ledger-codec.json` is also the source for
-the portable ESP32 conformance vectors. Regenerate the native header from the
-repository root after changing the fixture:
-
-```powershell
 npm run generate:fixtures
 ```
 
-The native test runner compiles and executes the portable firmware parts with
-the workspace's pinned Zig host compiler: the codec (`WandNdefCodec.cpp`) and
-the tag write rules (`SpotWriter.cpp`). They have no Arduino, NDEF-library, BLE,
-EEPROM, or JSON dependency. The spot writer tests lift a simulated wand after
-every possible page write and check that the next tap completes it.
+- `npm install` installs the website workspace dependencies and the pinned `@zigc/cli` host compiler.
+- `npm test` runs `npm run test:website` for Vitest and `npm run test:native` for the native C++ tests compiled with Zig. Neither suite requires a browser or physical hardware.
+- `npm run dev` starts the Vite HTTPS dev server using `mkcert` on port 5173. Restart it if you add a new hunt year folder under `website/public/hunts/`.
+- `npm run build` type-checks the `.ts` files with `tsc` (not the code inside `.vue` files) and builds the static site into `website/dist/`, including both the main website and `/management/`.
+- `npm run generate:fixtures` regenerates `arduino/esp32/native/generated/wand_fixtures.h` from `website/src/utils/test-fixtures/wand-ledger-codec.json`. Run it after changing the shared fixture file.
 
-The separate Arduino CLI remains necessary for the target firmware build below.
+The native test runner in `tools/run-wand-native-tests.mjs` compiles and runs `WandNdefCodec.cpp` and `SpotWriter.cpp` without Arduino, BLE, EEPROM, or JSON dependencies. `spot_writer_test.cpp` simulates lifting a wand after every page write and checks that the next tap completes it.
 
-The supported hunt scanner is Chrome on Android. Use [dev-debugging.instructions.md](../../.github/instructions/dev-debugging.instructions.md) for browser inspection rules.
+## Deployment and localization
 
-Locale strings live in `website/src/locales/`. Keep the English and Danish key sets in parity when editing translations. Hunt titles, spot names, hints, and images belong in the year folder described by [`website/public/hunts/README.md`](../../website/public/hunts/README.md), not in Vue components.
+Pushing changes under `website/**` to `main` triggers `.github/workflows/website-static.yml`, which runs `npm ci --include=optional`, `npm test`, and `npm run build`, then deploys `website/dist` to GitHub Pages.
 
-## Current firmware: ESP32-C3 / LOLIN C3 Mini
+UI translations live in `website/src/locales/en.json` and `website/src/locales/da.json`, with English as the current UI fallback. Keep key sets identical across locale files. Hunt titles, spot names, hints, and images live in `website/public/hunts/<YYYY>/`; see [`website/public/hunts/README.md`](../../website/public/hunts/README.md).
 
-The current sketch is `arduino/esp32/esp32.ino`. The exact board package name can be checked with:
+For browser debugging guidelines, see [dev-debugging.instructions.md](../../.github/instructions/dev-debugging.instructions.md).
+
+## Spot box firmware
+
+The firmware lives in `arduino/esp32/esp32.ino` for the LOLIN C3 Mini. Check the exact board FQBN installed in your Arduino CLI environment:
 
 ```powershell
 arduino-cli board listall | findstr /I "LOLIN C3 Mini"
 ```
 
-With the installed ESP32 core, the expected build command is:
+Compile, upload, and monitor using the port reported by `arduino-cli board list`:
 
 ```powershell
 arduino-cli compile --fqbn esp32:esp32:lolin_c3_mini arduino/esp32
-```
-
-Upload and serial monitoring use the port reported by `arduino-cli board list`:
-
-```powershell
 arduino-cli upload --fqbn esp32:esp32:lolin_c3_mini --port COM3 arduino/esp32
 arduino-cli monitor --port COM3 --config baudrate=115200
 ```
 
-If the installed core reports a different LOLIN C3 Mini FQBN, use that value rather than guessing.
-
-### PN532 I2C wiring
-
-The current C3 Mini wiring is:
+### Wiring
 
 ```text
 LOLIN C3 Mini GPIO8  -> PN532 SDA
@@ -87,58 +64,33 @@ LOLIN C3 Mini 3V3    -> PN532 VCC
 LOLIN C3 Mini GND    -> PN532 GND
 ```
 
-Set the PN532 breakout to I2C mode. Keep the wires short and verify the shared ground before debugging software.
+`GPIO9` is the boot button used to enable Bluetooth advertising as `NFC Config`. `GPIO7` drives the onboard LED during PN532 startup retries. Set the PN532 breakout switches to I2C mode and keep the wires short.
 
-### Management connections
+### Libraries
 
-The management app configures the C3 Mini over USB Web Serial or Bluetooth. Bluetooth advertising is intentionally enabled by the physical button so an installed spot is not accidentally reconfigured.
+Install the `PN532` and `PN532_I2C` library headers used by `arduino/esp32/esp32.ino`. `Wire`, `EEPROM`, and the BLE headers come with the ESP32 Arduino core. The sketch uses `WandNdefCodec.*` and `SpotWriter.*` directly and needs no MFRC522 or legacy NDEF library.
 
-## Legacy firmware
+## Hardware verification checklist
 
-`arduino/NFC_Basic/` and `arduino/RC522_Basic/` are retired paths; their
-tracked sketches and board configs have been removed. Historical source
-remains in Git history only. Do not recreate or deploy those old board
-assumptions; the supported firmware build is the ESP32-C3 target above.
+Recent changes have been verified only with automated host tests. No real phone or physical spot box test of the recent changes has been run yet. Before field deployment:
 
-## Libraries
-
-Install the PN532 library required by `arduino/esp32/esp32.ino`. `Wire`,
-`EEPROM`, and the Bluetooth headers are supplied by the ESP32 core. The
-current sketch uses its portable codec and does not require the retired
-MFRC522 or legacy NDEF libraries.
-
-## Build and deployment checks
-
-Before a field deployment:
-
-1. Build the website.
-2. Compile the current ESP32 sketch.
-3. Initialize a test wand through the management app.
-4. Configure one spot with the intended year and spot ID.
-5. Tap the wand and verify the result in the terminal.
-6. Scan the same wand on Android Chrome.
-7. Confirm Record 1 and prior-year progress remain present.
+1. Run `npm test` and `npm run build`.
+2. Compile and upload `arduino/esp32/esp32.ino`.
+3. Initialise a test wand in `/management/` on Android Chrome.
+4. Configure the spot box with the intended year and spot ID. Unconfigured boxes default to spot 3 and year 2026 in `HuntShared.h`.
+5. Tap the wand on the spot box and check `SUCCESS` in the terminal.
+6. Scan the wand on the main website in Android Chrome and confirm Record 1, metadata, and prior years remain intact.
 
 ## Troubleshooting
 
-### PN532 not detected
+**PN532 not detected.** Verify I2C mode, SDA and SCL pins, 3.3 V power, shared ground, and short wires. Power-cycle the board first. `esp32.ino` attempts I2C bus recovery and retries every 2 seconds.
 
-Check I2C mode, SDA/SCL mapping, 3.3 V power, shared ground, short wires, and pull-ups. A power cycle is a valid first recovery step.
+**Web NFC unavailable.** Use Chrome on Android over HTTPS or localhost. Desktop browsers and iPhones do not support Web NFC.
 
-### Web NFC is unavailable
+**Spot box logs `NOT SET UP`.** Initialise the wand first. Missing or malformed `x-hunt:meta` blocks dependent writes by design.
 
-Use Chrome on Android over a secure origin or localhost. iPhone and unsupported desktop browsers cannot scan the wand ledger through Web NFC.
+**Spot box logs `NO ROOM`.** Nothing was written. Shorten Record 1 in **Toybox** and tap again.
 
-### Spot refuses a wand
+**Spot box logs `TRY AGAIN`.** Tap the same wand on the same spot box before presenting another wand so `SpotWriter` can finish an interrupted write. If the box lost power or started writing to another wand first, inspect the wand before writing again.
 
-Initialize the wand first. A missing or malformed `x-hunt:meta` record is an intentional write gate.
-
-### Write is refused after an unstable read
-
-Keep the wand still and retry. A non-blank tag that cannot be read safely must not be initialised or overwritten.
-
-### Capacity or partial result
-
-`NO ROOM` means nothing was written. After `TRY AGAIN`, tap the same wand on the same box before using another wand: the box completes a write that was cut short. If the box lost power or handled another wand first, inspect the wand before writing to it again.
-
-See [wand-nfc-data-contract.md](../reference/wand-nfc-data-contract.md) for protocol invariants.
+See [wand-nfc-data-contract.md](../reference/wand-nfc-data-contract.md) for all wire rules.

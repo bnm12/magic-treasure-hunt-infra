@@ -1,55 +1,31 @@
 # Tryllestavsprojekt glossary
 
-This glossary defines the project terms used across the website, firmware, operations, and documentation.
+Use these terms across the website, firmware, operations, and documentation.
 
 ## Experience
 
-**Wand**:
-The personal physical object a child carries through one or more hunts.
-_Avoid_: tag, token
+**Wand.** The personal physical object a child carries through one or more hunts. Avoid "tag" or "token".
 
-**Magic spot**:
-A physical hunt location where a child taps a wand to collect that location.
-_Avoid_: checkpoint, beacon
+**Magic spot.** A physical hunt location where a child taps a wand to collect that location. Avoid "checkpoint" or "beacon".
 
-**Spot box**:
-The enclosure and electronics installed at a magic spot.
-_Avoid_: station, kiosk
+**Spot box.** The enclosure and electronics installed at a magic spot. Avoid "station" or "kiosk".
 
-**Hunt year**:
-One independently addressable edition of the treasure hunt.
-_Avoid_: season, campaign
+**Hunt year.** One independently addressable edition of the treasure hunt. Avoid "season" or "campaign".
 
-**Hunt assets**:
-The content that describes a hunt, including its branding, spots, hints, messages, and images.
-_Avoid_: hunt database, backend content
+**Hunt assets.** The static content that describes a hunt, including its title, description, spots, hints, collected messages, and images. Avoid "hunt database" or "backend content".
 
-**Hunt catalog**:
-The authoritative view of available hunt assets and the hunts and spots they describe.
-_Avoid_: hunt database, asset loader
+**Hunt catalog.** The module that discovers, validates, and indexes hunt assets. Avoid "hunt database" or "asset loader".
+
+**Organiser.** A person who prepares hunt content, configures spot boxes, initialises wands, and helps participants at an event. Avoid "operator" or "administrator".
 
 ## Wand data
 
-**Record 1**:
-The wand holder's personal NFC action record, kept separate from hunt progress.
-_Avoid_: user record, first hunt record
+**Record 1.** The first logical NDEF record on a wand. It belongs to the wand holder and stays separate from hunt progress. Avoid "user record" or "first hunt record".
 
-**Hunt record**:
-A wand entry representing the spots collected in one hunt year.
-_Avoid_: ledger row, event record
+**Hunt record.** A wand record holding the spots collected in one hunt year. Avoid "ledger row" or "event record".
 
-**Wand metadata**:
-Descriptive information associated with a wand and its owner; it is not proof of identity.
-_Avoid_: authentication, security token, identity proof
+**Wand metadata.** The owner name and creation year stored on a wand. It is a write gate, not proof of identity. Avoid "authentication", "security token", or "identity proof".
 
-**Initialised wand**:
-A wand prepared for a child to carry through hunts.
-_Avoid_: official identity, trusted wand
+**Initialised wand.** A wand prepared with Record 1 and valid wand metadata so spot boxes accept it. Avoid "official identity" or "trusted wand".
 
-**Open tinkering**:
-The intentional ability to manually reprogram and experiment with a wand; its metadata does not establish cryptographic trust.
-_Avoid_: locked device, trusted device
-
-**Organiser**:
-The person who prepares hunt content, configures spot boxes, prepares wands, and supports the event.
-_Avoid_: operator, administrator
+**Open tinkering.** The intentional ability to reprogram and experiment with a wand manually. Avoid "locked device" or "trusted device".

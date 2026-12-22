@@ -3,36 +3,23 @@ description: "Use when debugging, previewing, or visually inspecting the website
 applyTo: "website/**"
 ---
 
-# Development & Debugging
+# Website debugging
 
-## Dev Server
+## Dev server
 
-- Run `npm run dev` from the repository root to start the Vite dev server with HTTPS (mkcert).
-- Check whether the dev server is already running before starting a new one.
-- The dev server supports HMR — no restart needed after code changes.
+- Run `npm run dev` from the repository root to start the Vite HTTPS dev server (`mkcert`).
+- Check whether the dev server is already running before starting another one.
+- Vite applies code changes through hot module reload without a restart. Restart it only after adding a new hunt year folder under `website/public/hunts/`.
 
-## Chrome DevTools (MCP)
+## Browser inspection
 
-Use the Chrome DevTools MCP tools to inspect the running app:
+When inspecting the running app with Chrome DevTools MCP or browser tools:
 
-- Navigate to pages, evaluate JS, inspect the DOM snapshot, check console errors, list network requests.
-- Prefer DOM snapshots (`take_snapshot`) and console checks (`list_console_messages`) over screenshots for visual verification.
+- Use DOM snapshots (`take_snapshot`) to inspect structure and accessibility labels.
+- Use script evaluation (`evaluate_script` with `getComputedStyle()` or `getBoundingClientRect()`) to verify exact CSS values and element geometry.
+- Use `list_console_messages` and `list_network_requests` to catch runtime errors and failed asset loads.
+- Take screenshots when visual layout inspection is needed.
 
-### Enterprise restriction: screenshots are disabled
+## Build verification
 
-**`take_screenshot` is blocked by enterprise policy and will always fail.** Do not attempt it.
-
-Use these alternatives instead:
-
-| Need                         | Tool                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------ |
-| Check layout / DOM structure | `take_snapshot` (returns accessible DOM tree)                            |
-| Check element visibility     | `evaluate_script` with `getComputedStyle()` or `getBoundingClientRect()` |
-| Check CSS values             | `evaluate_script` with `getComputedStyle(el).propertyName`               |
-| Check for JS errors          | `list_console_messages`                                                  |
-| Check network failures       | `list_network_requests`                                                  |
-
-## Build Verification
-
-- Run `npm run build` from the repository root to verify TypeScript + Vite production build.
-- Always build after code changes before considering a task complete.
+Run `npm test` and `npm run build` from the repository root after code changes to verify tests, TypeScript checks, and the production build.

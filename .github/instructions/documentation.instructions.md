@@ -3,16 +3,10 @@ description: "Use when creating, editing, or reviewing repository documentation.
 applyTo: "**/*.md"
 ---
 
-# Documentation conventions
+# Documentation rules
 
-Read [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md), and the smallest canonical reference that covers the change.
+Read [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md), and [documentation-maintenance.md](../../docs/operations/documentation-maintenance.md) before editing documentation.
 
-Keep one source of truth per concept:
-
-- Put stable domain language in `CONTEXT.md`; keep it glossary-only.
-- Put product, protocol, architecture, and content facts in `docs/reference/`.
-- Put ordered procedures and troubleshooting in `docs/operations/`.
-- Record only hard-to-reverse, surprising trade-offs with real alternatives in `docs/adr/`.
-- Use links and concise pointers instead of repeating canonical facts.
-
-When a document moves, repair every link to the old path. Before finishing, scan for deleted paths, stale terminology, and conflicting protocol values.
+- Keep one canonical home per fact and link to it elsewhere instead of repeating it.
+- Keep planned features clearly separated from what exists today.
+- Repair every broken link when a file moves, and verify all relative links, anchors, UI labels, firmware messages, and commands before finishing.

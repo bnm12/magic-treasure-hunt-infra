@@ -1,516 +1,207 @@
-# Tryllestavsprojekt — Event Organiser Runbook
+# Event organiser runbook
 
-> **Who this is for:** The people setting up and running the treasure hunt. No coding knowledge required.
+This guide is for volunteers setting up and running a treasure hunt. No coding knowledge is required.
 
----
-
-## Table of Contents
-
-1. [Orientation](#1-orientation)
-2. [Before the Hunt — Preparation](#2-before-the-hunt)
-   - [2.1 Adding a New Hunt Year](#21-adding-a-new-hunt-year)
-   - [2.2 Setting Up Spots Physically](#22-setting-up-spots-physically)
-   - [2.3 Configuring Spots with the Management App](#23-configuring-spots-with-the-management-app)
-3. [On the Day — Running the Hunt](#3-on-the-day)
-   - [3.1 Initialising Wands](#31-initialising-wands)
-   - [3.2 Guiding Kids to Use the Website](#32-guiding-kids-to-use-the-website)
-   - [3.3 Troubleshooting in the Field](#33-troubleshooting-in-the-field)
-
----
-
-## 1. Orientation
-
-Use this runbook for hunt content preparation, physical spot setup, wand initialisation, event operation, and field troubleshooting.
-
-Read the canonical references for concepts and contracts:
-
-- [Project glossary](../../CONTEXT.md)
-- [Vision and wand hardware](../reference/vision-and-wand-hardware.md)
-- [Wand NFC data contract](../reference/wand-nfc-data-contract.md)
-- [Hunt asset authoring guide](../../website/public/hunts/README.md)
-
-The current spot box target is a LOLIN C3 Mini (ESP32-C3) with a PN532 reader. The management app handles wand initialisation and spot configuration; use the procedures below for the physical and event workflow.
+For project background and terms, see [project-overview-and-current-state.md](../reference/project-overview-and-current-state.md) and [CONTEXT.md](../../CONTEXT.md). Recent firmware and website changes have only been tested in software; no real phone or physical spot box test has been run yet.
 
 ![Diagram of the setup](../images/complete_setup_diagram.png)
 
-## 2. Before the Hunt
+## Contents
 
-### 2.1 Adding a New Hunt Year
+1. [Before the event](#before-the-event)
+2. [Configuring spot boxes](#configuring-spot-boxes)
+3. [Initialising wands](#initialising-wands)
+4. [Helping children scan wands](#helping-children-scan-wands)
+5. [Field troubleshooting](#field-troubleshooting)
 
-Full details are in the **Hunt Folder README** (`website/public/hunts/README.md`). The short version:
+## Before the event
 
-1. **Create a new folder** named after the year inside `website/public/hunts/`
+### Prepare hunt content
 
-   ```
-   website/public/hunts/
-   ├── 2026/          ← existing
-   │   ├── hunt.json
-   │   └── images/
-   └── 2027/          ← new folder you create
-       ├── hunt.json
-       └── images/
-   ```
+Each hunt year lives in `website/public/hunts/<YYYY>/` with a `hunt.json` file and an `images/` folder. See [`website/public/hunts/README.md`](../../website/public/hunts/README.md) for the exact format.
 
-2. **Copy `hunt.json`** from the previous year's folder into the new one and edit it — change the year, title, description, banner image, and all spot entries.
+When hunt files are pushed to the `main` branch, GitHub Actions builds and publishes the updated website automatically within a few minutes.
 
-3. **Add images** to the `images/` subfolder — one banner image and one image per spot.
+### Power each spot box
 
-4. **Save the files to the repository.** The website will update itself automatically within a few minutes — no developer intervention needed.
+Each spot box needs 5 V power through its USB-C port.
 
----
+- **Wall charger.** Use any standard 5 V USB-C phone charger where a power socket is available.
+- **Powerbank.** Use a powerbank where no wall socket is nearby. A 10,000 mAh powerbank runs a box for roughly 24 to 48 hours.
 
-### 2.2 Setting Up Spots Physically
+**Powerbank auto-off warning.** Some powerbanks turn off after 30 to 60 minutes when a device draws low current. If a spot box stops working while the powerbank still has charge, switch to a powerbank with an always-on or low-current mode.
 
-Each spot box needs only one thing from you: power via USB-C.
+Flip the power switch to ON. The spot box takes about 3 seconds to start up. Spot boxes always work offline. They currently have no light or sound feedback when tapped; light and sound feedback is planned, not built.
 
-```
-  Power source
-       │
-       │ USB-C cable
-       ▼
-  ┌─────────────────────┐
-  │     Spot box        │
-  │                     │
-  │  ◎  tap surface     │
-  │                     │
-  │  [on] [USB-C] [·]   │
-  └─────────────────────┘
-```
+### Plan a rehearsal
 
-#### Power options
+Before the October 2027 event, run a full rehearsal with all 10 spot boxes, real wands, and the shared Android scanning station. Test lifting a wand early during a tap, tapping the same spot twice, tapping a nearly full wand, and using a phone in flight mode once offline website support is finished.
 
-**Option A — Mains power**
+## Configuring spot boxes
 
-```
-  Wall socket
-      │
-  USB-C phone charger (5V — any standard charger)
-      │  up to ~5 metres of cable
-      │
-  Spot box USB-C port
+**Unconfigured boxes write spot 3 for year 2026.** Every new or erased spot box defaults to spot 3, year 2026, and will write that onto wands. Configure and verify every box before putting it out.
+
+Open the management app by adding `/management/` to the website address. No password is needed. Tap **Spot Configurator** in the bottom navigation.
+
+### Connect over USB on a laptop
+
+Use a laptop with Chrome or Edge. Web Serial does not work in Safari, Firefox, or Chrome on Android phones.
+
+1. Connect the spot box to the laptop with a USB-C data cable.
+2. Open **Spot Configurator** and click **Connect USB**.
+3. Pick the serial port in the browser dialog, often labelled "USB JTAG" or "CP210x".
+4. Wait about 3 seconds. The **Received Data** box shows the startup lines and current settings:
+
+```text
+PN532 spot writer (C3 Mini, I2C + BLE)
+Configured spotId=3 huntYear=2026
+Ready. Present NTAG216 tag.
 ```
 
-Best for spots where you have access to a power socket. The spot will run indefinitely.
+### Connect over Bluetooth on an Android phone or laptop
 
-**Option B — Powerbank**
+Use Bluetooth when a box is already mounted or when configuring from Chrome on an Android phone.
 
-```
-  Powerbank
-      │
-  USB-C cable
-      │
-  Spot box USB-C port
-```
+1. Press and hold the button through the Bluetooth pinhole with a toothpick or paperclip. Keep holding it.
+2. In **Spot Configurator**, tap **Connect Bluetooth**.
+3. Choose **NFC Config** in the device list.
+4. Release the button once **Connected** appears.
 
-Best for locations without mains power. A standard 10,000 mAh powerbank will run a spot for roughly 24–48 hours. Budget at least one full charge per event day.
+Hold the button before tapping **Connect Bluetooth**, or the box will not advertise over Bluetooth.
 
-> ⚠️ **Powerbank auto-off:** Some powerbanks automatically cut power to devices that draw very little current. If a spot stops working after 30–60 minutes despite the powerbank having charge, try a different powerbank — ideally one that supports "always-on" or "low-current" mode. This is the most common powerbank-related problem.
+### Set the hunt year and spot ID
 
-#### Turning a spot on
+Once connected, pick the **Hunt Year** and **Spot ID** from the dropdowns. The hunt title and spot name appear below the dropdowns. Each change is sent immediately and saved permanently inside the spot box, surviving power cuts.
 
-Flip the on/off switch. The spot takes about 10 seconds to fully start up. After that it is ready for wands.
+In **Received Data**, confirm lines like these appear:
 
-#### If a spot is not working
-
-Use the [power-cycle procedure in the field troubleshooting section](#power-cycling-a-spot). If it does not fix the spot, connect through the management app and read the terminal log.
-
----
-
-### 2.3 Configuring Spots with the Management App
-
-Each spot needs to know two things:
-
-- **Which spot ID it is** (e.g. spot 3 = "The Dragon's Garden")
-- **Which hunt year** it is writing for (e.g. 2026)
-
-These are set using the **Configure Spot** tool in the management app. You can connect via USB (easier at a desk before deployment) or Bluetooth (useful once a spot is installed in its location).
-
-#### Opening the management app
-
-Go to the companion website and add `/management/` to the URL:
-
-```
-  https://your-website-url.com/management/
+```text
+OK: spotId = 3
+CONFIG:3,2026
+OK: Config saved to EEPROM.
 ```
 
-Then tap **Configure Spot** in the bottom navigation.
+### Test each spot box
 
----
+Before placing a box in the field:
 
-#### Connecting via USB
+1. Tap an initialised test wand against the tap area and hold it still for 2 seconds.
+2. Confirm **Received Data** prints:
 
-```
-  Your phone or laptop
-         │
-    USB-C cable (or USB-C OTG adapter for phones)
-         │
-    Spot box USB-C port
+```text
+SUCCESS: spot 3 written to year 2026
 ```
 
-1. Plug the spot box into your device
-2. Open the management app in **Chrome** (important — this will not work in Safari or Firefox)
-3. Tap **Connect USB**
-4. A pop-up appears asking which port to use — select the one that appears (usually labelled something like "USB JTAG" or "CP210x")
-5. Wait about 3 seconds — the terminal will show the device starting up and its current settings:
+3. Scan the same wand on the main website on an Android phone and confirm the spot appears as **Collected** under the right year.
 
-```
-  ┌─────────────────────────────────────────┐
-  │ Received Data                           │
-  │                                         │
-  │ PN532 spot writer (C3 Mini, I2C + BLE)  │
-  │ Configured spotId=3 huntYear=2026       │
-  │ Ready. Present NTAG216 tag.             │
-  └─────────────────────────────────────────┘
-```
+## Initialising wands
 
----
+Every blank wand must be initialised before spot boxes accept it. Initialisation writes the main website URL to Record 1, the child's name, and the creation year.
 
-#### Connecting via Bluetooth
+**Only initialise blank wands.** Today, **Initialize Wand** overwrites the wand without checking for existing progress and erases any collected spots. Do not run it on a wand that already has hunt progress. Keeping existing progress when re-initialising a wand is planned, not built.
 
-Use this method when a spot is already mounted and a USB cable is not practical.
+### Steps
 
-```
-  Step 1: Insert a toothpick or paperclip
-          into the Bluetooth pinhole
+You need an Android phone with Chrome and the management app open at `/management/`.
 
-  ┌───────────────────────────────────────┐
-  │  ◎  tap surface                       │
-  │                                       │
-  │  [on] [USB-C]  [·] ◄── press and hold │
-  └───────────────────────────────────────┘
-```
+1. Open the **Wand Workshop** tab in the bottom navigation.
+2. Type the child's name in **Owner name**, up to 127 UTF-8 bytes.
+3. Check **Creation year**. It defaults to the newest hunt year.
+4. Tap **Initialize Wand**.
+5. Hold the wand tip still against the back of the phone near the centre. On most Android phones the NFC antenna sits near or just above centre.
+6. Wait for the confirmation message. The name field clears automatically and the name appears under **Recent Initializations**, which lists the last 5 wands.
 
-1. **Press and hold** the button through the Bluetooth pinhole using a toothpick or paperclip — keep holding
-2. While holding, open the management app and tap **Connect Bluetooth**
-3. A pop-up shows nearby devices — select **NFC Config**
-4. Once connected, release the toothpick
-5. The terminal will confirm the connection and show the current config
+For faster setup before an event, have one volunteer hand over blank wands while another enters names and taps. Each wand takes about 2 seconds to write.
 
-> 📍 You must press the button _before_ tapping Connect Bluetooth. The button tells the spot to start advertising — without it, the device will not appear in the list.
+## Helping children scan wands
 
----
+### Supported phones
 
-#### Setting the spot ID and year
+Scanning hunt progress requires Chrome on Android. iPhones can open the website link stored in Record 1, but iPhone browsers cannot read wand progress through Web NFC. Keep a shared Android scanning station available for families with iPhones.
 
-Once connected, use the dropdowns to set the correct values:
+### Scanning steps
 
-```
-  ┌──────────────────────────────────────┐
-  │  Hunt Year    [ 2026 ▾ ]             │
-  │               The Dragon's Quest     │  ← hunt name appears automatically
-  │                                      │
-  │  Spot ID      [    3 ▾ ]             │
-  │               The Dragon's Garden    │  ← spot name appears automatically
-  └──────────────────────────────────────┘
-```
+1. Open the main website in Chrome on Android.
+2. If the **Enable Wand Scanner?** popup appears, tap **Enable NFC**.
+3. Wait until the screen says `Hold your wand close to begin your magical adventure!`.
+4. Hold the wand tip still against the back of the phone for 2 seconds.
+5. The screen shows `Your wand is responding...`, then displays the **Owner** and **Crafted** card, year tabs if the wand has multiple years, a progress bar, and spot cards marked **Collected** or **Undiscovered** with hints.
 
-Each selection is sent to the device immediately. You will see confirmation in the terminal:
+To switch between English and Danish, open the **Toybox** tab on the main website and choose **English** or **Dansk** under **Language**.
 
-```
-  OK: spotId = 3
-  OK: huntYear = 2026
-  CONFIG:3,2026
-```
+### Installing as an app
 
-> ✅ The configuration is saved permanently inside the spot box. It survives power cuts and restarts — you only need to set it once per spot per year.
+In Chrome on Android, open the three-dot menu and tap **Add to home screen** or **Install app**. The **Toybox** tab also shows an **Install App** button when the browser offers installation.
 
----
+Reliable offline use after one online visit is planned, not built. Today's website does not cache every script, stylesheet, and hunt image reliably in advance, so load the website with an internet connection during the event.
 
-#### Verifying a spot works
+### Common questions from families
 
-After configuring, test the full loop before deploying the spot:
+**The screen stays on "Preparing NFC scanner..."**
+Check that NFC is turned on in Android Settings under Connected devices, then refresh the page and tap **Enable NFC**.
 
-1. Take an **initialised wand** (see section 3.1)
-2. Hold the wand tip against the tap surface
-3. Watch the terminal — a successful write looks like this:
+**Scanning the wand shows "Wand detected!" briefly, then stays on the scan prompt.**
+The wand is probably not initialised yet, so it has no owner metadata or hunt records. Bring it to the organiser station to check and initialise it if it is blank.
 
-```
-  Tag UID(7): 04:A1:B2:C3:D4:E5:F6
-  SUCCESS: spot 3 written to year 2026
-```
+**The wand shows the child's name and "No hunt data found on your wand yet. Visit a magic spot!"**
+The wand is initialised, but no spot has been collected yet. Tap the wand at a spot box and hold it still for 2 seconds.
 
-4. Open the **companion website** on an Android phone, scan the same wand, and confirm spot 3 appears as collected under the 2026 hunt
+**The website shows 0 spots after tapping a spot box.**
+Confirm the spot box is switched on, then tap again and hold the wand tip completely still for 2 seconds. If it still fails, power-cycle the spot box.
 
-If you see an error instead, see section 3.3 (Troubleshooting).
+## Field troubleshooting
 
----
+### Quick reference
 
-## 3. On the Day
+| Problem | First step |
+| --- | --- |
+| Spot box stops writing | Power-cycle the spot box and check the powerbank |
+| Tap does not register | Hold the wand tip still for 2 full seconds and try again |
+| Bluetooth device does not appear | Hold the pinhole button before tapping **Connect Bluetooth** |
+| USB connection does not work | Use desktop Chrome or Edge and a USB-C data cable, not a charge-only cable |
+| Spot box writes the wrong spot or year | Connect in **Spot Configurator** and set the right **Hunt Year** and **Spot ID** |
 
-### 3.1 Initialising Wands
+### Power-cycling a spot box
 
-Every wand must be **initialised** before it can be used. Initialisation writes two things onto the blank chip inside:
+1. Switch the spot box OFF, or unplug its USB-C cable.
+2. Wait 5 to 10 seconds.
+3. Switch it ON and wait about 3 seconds for startup.
+4. Test with an initialised wand.
 
-- The **owner's name** (the child's name)
-- The **companion website URL** (so tapping the wand on a phone opens the website)
-- The **creation year** (so the website knows when the wand was made)
+If it still fails, connect in **Spot Configurator** and read **Received Data**.
 
-An uninitialised wand is invisible to the spot boxes — they will refuse to write to it.
+### Reading spot box messages
 
-#### What you need
-
-- An Android phone with Chrome
-- The management app open at `/management/`
-- The blank wands
-
-#### The process
-
-```
-  ┌─────────────────────────────────────────────────┐
-  │  Management App — Initialize Wand tab           │
-  │                                                 │
-  │  Owner name   [ Alice_______________ ]          │
-  │                                                 │
-  │  Creation year  [ 2026 ▾ ]                      │
-  │                                                 │
-  │           [ 🪄 Initialize Wand ]                │
-  └─────────────────────────────────────────────────┘
-```
-
-1. Go to the **Initialize Wand** tab in the management app
-2. Type the child's name in the **Owner name** field
-3. Confirm the **Creation year** is correct (it defaults to the current hunt year)
-4. Tap **Initialize Wand**
-5. Hold the wand tip to the **back of the phone**, near the centre
-
-```
-  Phone (back)
-  ┌───────────────┐
-  │               │
-  │   ◉  NFC  ◉   │  ← hold wand tip here
-  │               │
-  └───────────────┘
-        ↑
-   wand tip (glass capsule end)
-```
-
-6. You will see a success message and the name field clears automatically
-7. Type the next child's name and repeat
-
-> 💡 **Speed tip:** For mass initialisation before an event, keep one phone running the management app and have a second person handing wands to you. A wand takes about 2 seconds to write. With practice you can initialise one every 5–10 seconds.
-
-> ⚠️ **NFC location varies by phone.** On most Android phones the NFC antenna is in the centre-back of the phone. If the write fails, try moving the wand tip slightly up or down. The sweet spot is usually just above centre.
-
-#### What if a wand from a previous year needs re-initialising?
-
-Do not initialise a wand that already contains hunt progress. The current initialisation flow writes a new Record 1 URL and metadata message and can replace prior hunt records. Use a blank wand for initialisation; preserve an existing wand rather than trying to repair its owner details through this flow.
-
----
-
-### 3.2 Guiding Kids to Use the Website
-
-#### What the child needs
-
-- An Android phone (theirs, a parent's, or a shared device at the event)
-- Chrome browser (pre-installed on Android)
-- The companion website URL
-
-> **Scanner support:** Use Chrome on Android for Web NFC wand scans. An iPhone can open the wand's Record 1 website link but cannot scan hunt progress; provide a shared Android device when needed.
-
-#### The scanning flow
-
-```
-  Child opens the website in Chrome on Android
-             │
-             ▼
-  A pop-up asks: "Enable Wand Scanner?"
-             │
-             ▼ Tap "Enable NFC"
-             │
-             ▼
-  "Hold your wand close to begin your magical adventure!"
-             │
-             ▼ Hold wand tip to back of phone
-             │
-             ▼
-  Wand detected — name and wand age appear
-  Hunt progress shown — collected spots and hints for missing ones
-```
+Connect in **Spot Configurator** and watch **Received Data** while tapping a wand:
 
-#### Installing the website as an app (recommended)
+- `SUCCESS: spot <id> written to year <year>`
+  The spot was written and verified.
+- `ALREADY COLLECTED: spot <id> year <year>`
+  The wand already has this spot. Nothing was written.
+- `TRY AGAIN: hold the wand still until it is done.`
+  The wand moved or the write could not be verified. Tap the same wand on the same spot box immediately before anyone else taps it. The box remembers the unfinished write and completes it. If one wand fails repeatedly across different boxes, pull it aside for hardware inspection.
+- `NOT SET UP: initialize this wand first. Nothing was written.`
+  The box found no valid wand data. If the wand is blank, initialise it in **Wand Workshop**. If it has worked before, do not initialise it, because that erases its progress. A tap may have been cut short at another spot box, so tap it again on the box where it last failed. If that does not help, set the wand aside.
+- `NO ROOM: the wand is full. Shorten Record 1. Nothing was written.`
+  The wand ran out of space. On the main website, open the **Toybox** tab, write a shorter link or note under **Default Tap Action**, then tap the spot box again. Collected spots are preserved.
+- `Not NTAG21x/Ultralight (UID != 7 bytes), skipping write.`
+  A phone, payment card, or non-wand tag was tapped. The box ignored it safely.
 
-The website can be installed to the home screen so it works like a real app — faster to open and no need to type the URL each time.
+### Bluetooth will not connect
 
-In Chrome on Android:
-
-1. Open the website
-2. Tap the **three-dot menu** (top right)
-3. Tap **Add to home screen** or **Install app**
-4. Tap **Install**
+- Stand within about 10 metres of the spot box.
+- Hold the pinhole button before tapping **Connect Bluetooth**.
+- Only one phone or laptop can connect at a time. Disconnect any previous session first.
+- If a prior session dropped without disconnecting cleanly, power-cycle the spot box.
 
-The website icon appears on the home screen and opens in full-screen mode.
+### A child lost their wand
 
-> 📱 The website also shows its own **Install** button inside the Toybox section.
+Progress is stored only on the physical wand, with no server backup. Today you can initialise a new blank wand with the child's name so they can start fresh. A **Repair wand** page in management to rebuild a lost wand with its prior spots is planned, not built.
 
-#### What children see on the website
+### A spot box wrote the wrong spot ID
 
-```
-  ┌────────────────────────────────┐
-  │  🪄  Magic Wand Companion      │
-  │                                │
-  │  ┌──────────────────────────┐  │
-  │  │ Owner:  Alice            │  │   ← wand info card
-  │  │ Crafted: 2026            │  │
-  │  └──────────────────────────┘  │
-  │                                │
-  │  [ 2026 ]  [ 2025 ]            │  ← year tabs (if multiple years)
-  │                                │
-  │  The Dragon's Quest            │
-  │  ████████░░░░  3/8 spots       │  ← progress bar
-  │                                │
-  │  ✅ The Dragon's Garden        │  ← collected spot
-  │  🔒 The Enchanted Tower        │  ← locked spot with hint
-  │     "Look for the red door..." │
-  └────────────────────────────────┘
-```
+1. Connect to the box in **Spot Configurator** and fix its **Hunt Year** and **Spot ID** first.
+2. **Today there is no tool to remove a wrong spot from a wand.**
+3. To grant affected children the spot they actually visited, open the **main website**, not `/management/`, on an Android phone. Open the **Toybox** tab, scroll to **Admin Tools**, and use **Unlock Test Treasure** to add the correct spot ID for the hunt year. That tool can only add spots and cannot remove the wrong one.
 
-#### Common questions from children and parents
-
-**"It says 'Preparing NFC scanner...' and nothing happens"**
-Make sure NFC is enabled on the phone: Settings → Connected devices → NFC. Then hold the wand tip to the back of the phone and keep it completely still for 2–3 seconds.
-
-**"It says my wand isn't initialised"**
-The wand has not been through the initialisation step. Bring it to the organiser station to initialise it (section 3.1).
-
-**"The website shows 0 spots even though we tapped the spot"**
-The spot may not have written successfully. Confirm the spot box is switched on, then try tapping again — hold the wand still against the tap surface for a full 2 seconds. If it still fails, power cycle the spot box (section 3.3).
-
----
-
-### 3.3 Troubleshooting in the Field
-
-#### Quick-reference
-
-```
-  Problem                                  Fix
-  ──────────────────────────────────────────────────────────────
-  Spot is not writing to wands             Power cycle the spot box
-  Wand taps but nothing happens            Tap again, hold still for 2 seconds
-  Website shows no progress               Confirm wand was initialised
-  Cannot connect via Bluetooth             Press button BEFORE tapping Connect
-  Cannot connect via USB                   Try a different USB cable
-  Writing to wrong spot or year            Connect and correct via manage. app
-```
-
----
-
-#### Power cycling a spot
-
-**When in doubt, power cycle.** This is the correct first response to any spot that is not behaving as expected.
-
-```
-  1. Flip the on/off switch to OFF
-     (or unplug the USB-C cable if the switch is inaccessible)
-         │
-         ▼  wait 10 seconds
-  2. Flip the switch back to ON
-         │
-         ▼  wait 10 seconds for startup
-  3. Test with a wand
-```
-
-If the spot is still not working after a power cycle, connect to it via the management app and read the terminal log.
-
----
-
-#### Reading the terminal log
-
-The terminal log shows exactly what the spot is doing. Connect to the spot box via USB or Bluetooth in the Configure Spot tool, and the log will show recent activity.
-
-**A successful wand write looks like:**
-
-```
-  Tag UID(7): 04:A1:B2:C3:D4:E5:F6
-  SUCCESS: spot 3 written to year 2026
-```
-
----
-
-**An uninitialised wand:**
-
-```
-  Tag UID(7): 04:A1:B2:C3:D4:E5:F6
-  NOT SET UP: initialize this wand first. Nothing was written.
-```
-
-→ **Fix:** Initialise the wand at the organiser station (section 3.1).
-
----
-
-**The spot was already collected:**
-
-```
-  ALREADY COLLECTED: spot 3 year 2026
-```
-
-→ This is normal. Nothing was written, and the wand keeps its progress.
-
----
-
-**The wand is full:**
-
-```
-  NO ROOM: the wand is full. Shorten Record 1. Nothing was written.
-```
-
-→ **Fix:** Write something shorter to Record 1 in the Toybox, then tap the spot again. Collected spots are not affected.
-
----
-
-**Wand moved during tap:**
-
-```
-  TRY AGAIN: hold the wand still until it is done.
-```
-
-→ **Fix:** Tap again **on the same spot box, straight away**. The box remembers the wand and finishes a write that was cut short. Have the child tap and hold the wand completely still for 2 full seconds. If this happens repeatedly with the same wand on multiple spots, bring it to the hardware team — the coupling inside the tip may need adjustment.
-
----
-
-**Something other than a wand was tapped:**
-
-```
-  Not NTAG21x/Ultralight (UID != 7 bytes), skipping write.
-```
-
-→ This is normal. The spot correctly ignores anything that is not a wand (phones, payment cards, keyfobs). No action needed.
-
----
-
-#### When a spot is writing to the wrong spot ID or year
-
-This means the spot was configured with incorrect values. Connect to it and correct the settings:
-
-1. Open the management app → Configure Spot
-2. Connect via USB or Bluetooth
-3. The terminal will show the current settings (e.g. `CONFIG:5,2026`)
-4. If the values are wrong, use the dropdowns to correct them — the change takes effect immediately on the next wand tap
-
----
-
-#### Spot is unreachable via Bluetooth
-
-- Make sure you are within about 10 metres of the spot
-- Press the Bluetooth button **before** tapping Connect Bluetooth in the app
-- If a previous Bluetooth session was interrupted without properly disconnecting, the spot may need a power cycle before it will be discoverable again
-- Only one device can be connected at a time — disconnect from any previous session first
-
----
-
-#### A child's wand was lost
-
-The wand data lives on the physical wand — there is no backup copy anywhere. If a wand is lost, that child's hunt progress for all years is gone. A new blank wand can be initialised with the same name to start fresh. There is no way to restore previous progress.
-
----
-
-#### Emergency: A spot has been writing to the wrong spot ID
-
-If you discover that a spot has been writing the wrong spot ID to wands, the affected wands will show the wrong spot as collected. This does not cause any lasting damage — it just means a spot appears collected when it should not (or vice versa). To correct individual wands:
-
-1. Fix the spot's configuration first (see above)
-2. For each affected wand, use the **Unlock Test Treasure** tool in the Toybox tab → Admin Tools section of the management app
-3. Select the correct hunt year and spot ID and hold the wand to the phone — this writes the correct spot directly to the wand without needing the spot box
-
----
-
-_For hardware or software problems not covered here, contact the developer responsible for the system._
+Removing wrong spots and editing a wand's collected spots is part of the planned **Repair wand** page in management.

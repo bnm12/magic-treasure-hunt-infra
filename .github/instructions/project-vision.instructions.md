@@ -5,16 +5,9 @@ applyTo: "**"
 
 # Project alignment
 
-For a meaningful change, read the relevant canonical references:
+Start from [`AGENTS.md`](../../AGENTS.md) to find the smallest canonical document for the task, and follow the path-specific instruction file for the files you change.
 
-- [Project overview](../../docs/reference/project-overview-and-current-state.md)
-- [Vision and wand hardware](../../docs/reference/vision-and-wand-hardware.md)
-- [Wand NFC data contract](../../docs/reference/wand-nfc-data-contract.md)
-- [System architecture](../../docs/reference/system-architecture-and-data-flows.md)
-- [Build and operations](../../docs/operations/developer-build-and-deploy.md)
-- [Documentation maintenance](../../docs/operations/documentation-maintenance.md)
-- [Repository router](../../AGENTS.md)
-
-Use the repository invariants in `AGENTS.md` and the path-specific instruction file for the area being changed. Connect the change to a user outcome, preserve the offline hunt loop, and update the canonical source before its pointers.
-
-For documentation changes, use [documentation.instructions.md](documentation.instructions.md) and [documentation-maintenance.md](../../docs/operations/documentation-maintenance.md).
+- Keep the offline find, tap, and collect loop intact.
+- Check [project-overview-and-current-state.md](../../docs/reference/project-overview-and-current-state.md) so you do not treat planned work as built.
+- Update the canonical document before any pointers when rules or behavior change.
+- For documentation edits, follow [documentation.instructions.md](documentation.instructions.md) and [documentation-maintenance.md](../../docs/operations/documentation-maintenance.md).
