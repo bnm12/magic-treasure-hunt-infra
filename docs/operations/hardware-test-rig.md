@@ -30,6 +30,8 @@ D1 Mini G   -> RC522 GND
 
 Lay the tag flat between the two antennas with 1 to 2 cm on each side. Use plastic or cardboard as spacers, never metal. Only one reader is on at a time.
 
+A 3D-printed jig can hold the readers and the tag at adjustable distances. See [the jig's print note](../../tools/rig/jig/README.md).
+
 ## First use
 
 Run these from the repository root with both boards plugged in over USB data cables:
