@@ -5,7 +5,7 @@ import { join, posix, relative, resolve } from "node:path";
 const PRECACHE_MARKER_RE =
   /\/\* __PRECACHE_CONFIG_START__ \*\/[\s\S]*?\/\* __PRECACHE_CONFIG_END__ \*\//;
 const HUNT_JSON_RE = /^hunts\/(\d{4})\/hunt\.json$/;
-const EXCLUDED_ROOT_FILES = new Set(["sw.js", "management-sw.js", "icons.svg"]);
+const EXCLUDED_ROOT_FILES = new Set(["sw.js", "management-sw.js"]);
 
 function walkFiles(rootDir, currentDir = rootDir, files = []) {
   for (const entry of readdirSync(currentDir, { withFileTypes: true })) {

@@ -29,7 +29,6 @@ describe("buildPrecacheManifest", () => {
       "icon-512.png": "png",
       "icon-192.svg": "<svg>unused</svg>",
       "icon-512.svg": "<svg>unused</svg>",
-      "icons.svg": "<svg>template</svg>",
       "sw.js": "// worker",
       "management-sw.js": "// old worker",
       "assets/main-abc123.js": "console.log('main');",
