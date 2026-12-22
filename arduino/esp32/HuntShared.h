@@ -160,8 +160,13 @@ void initBLE() {
 #define ADDR_HUNT_YEAR 1
 #define ADDR_MAGIC 3
 
-uint8_t  spotId   = 3;
-uint16_t huntYear = 2026;
+// Zero means not configured. An unconfigured box must never write to a wand.
+uint8_t  spotId   = 0;
+uint16_t huntYear = 0;
+
+bool isConfigured() {
+  return spotId >= 1 && spotId <= 64 && huntYear >= 2000 && huntYear <= 2100;
+}
 
 void saveConfig() {
   EEPROM.write(ADDR_SPOT_ID, spotId);
@@ -186,7 +191,7 @@ void loadConfig() {
     huntYear = (uint16_t)(EEPROM.read(ADDR_HUNT_YEAR) << 8) | EEPROM.read(ADDR_HUNT_YEAR + 1);
     CombiSerial.println("Config loaded from EEPROM.");
   } else {
-    CombiSerial.println("No valid config in EEPROM, using defaults.");
+    CombiSerial.println("No saved configuration.");
   }
 }
 
@@ -243,9 +248,9 @@ void processSerialCommand(const String& cmd) {
   if (trimmed.startsWith("setSpot:")) {
     String valStr = trimmed.substring(8);
     valStr.trim();
-    uint8_t val = (uint8_t)valStr.toInt();
+    const long val = valStr.toInt();
     if (val >= 1 && val <= 64) {
-      spotId = val;
+      spotId = static_cast<uint8_t>(val);
       CombiSerial.print("OK: spotId = ");
       CombiSerial.println(spotId);
       saveConfig();
@@ -258,9 +263,9 @@ void processSerialCommand(const String& cmd) {
   if (trimmed.startsWith("setYear:")) {
     String valStr = trimmed.substring(8);
     valStr.trim();
-    uint16_t val = (uint16_t)valStr.toInt();
+    const long val = valStr.toInt();
     if (val >= 2000 && val <= 2100) {
-      huntYear = val;
+      huntYear = static_cast<uint16_t>(val);
       CombiSerial.print("OK: huntYear = ");
       CombiSerial.println(huntYear);
       saveConfig();
