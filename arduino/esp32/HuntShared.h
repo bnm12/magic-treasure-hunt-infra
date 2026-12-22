@@ -6,7 +6,11 @@
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
-#include <BLE2902.h>
+#include <freertos/stream_buffer.h>
+#include <atomic>
+#include <string.h>
+
+#include "LineBuffer.h"
 
 // ─── BLE Nordic UART Service ────────────────────────────────────────────────
 
@@ -19,84 +23,158 @@
 constexpr uint16_t kPollIntervalMs   = 60;
 constexpr uint16_t kReadDebounceMs   = 450;
 
-// Forward declaration so callbacks can reference CombiSerial
 class CombiSerialClass;
 extern CombiSerialClass CombiSerial;
 
 BLEServer           *pServer           = nullptr;
 BLECharacteristic   *pTxCharacteristic = nullptr;
 BLEAdvertising      *pAdvertising      = nullptr;
-bool                 deviceConnected   = false;
+std::atomic<bool>    deviceConnected{false};
+std::atomic<bool>    bleConnectPending{false};
+std::atomic<bool>    bleDisconnectPending{false};
 bool                 advertising       = false;
 
 // ─── CombiSerial ────────────────────────────────────────────────────────────
 
-class CombiSerialClass {
+// Mirrors line-buffered output to USB Serial and BLE notify, and safely hands
+// BLE RX bytes from the NimBLE task to loop() via a static FreeRTOS stream
+// buffer. Output methods must only be called from setup()/loop().
+class CombiSerialClass : public Print {
 public:
   void begin(unsigned long baud) {
+    ensureBleRxStream();
     Serial.begin(baud);
   }
 
-  // ── Output ────────────────────────────────────────────────────────────────
-  void print(const String& s)        { toAll(s); }
-  void println(const String& s)      { toAll(s + "\n"); }
-  void print(const char* s)          { toAll(String(s)); }
-  void println(const char* s)        { toAll(String(s) + "\n"); }
-  void print(int n)                  { toAll(String(n)); }
-  void println(int n)                { toAll(String(n) + "\n"); }
-  void print(unsigned int n)         { toAll(String(n)); }
-  void println(unsigned int n)       { toAll(String(n) + "\n"); }
-  void print(long n)                 { toAll(String(n)); }
-  void println(long n)               { toAll(String(n) + "\n"); }
-  void print(unsigned long n)        { toAll(String(n)); }
-  void println(unsigned long n)      { toAll(String(n) + "\n"); }
-  void print(float f, int dp = 2)        { toAll(String(f, dp)); }
-  void println(float f, int dp = 2)      { toAll(String(f, dp) + "\n"); }
-  void print(unsigned long n, int base)  { toAll(String(n, base)); }
-  void println(unsigned long n, int base){ toAll(String(n, base) + "\n"); }
-  void print(char c)                     { toAll(String(c)); }
-  void println(char c)                   { toAll(String(c) + "\n"); }
-  void println()                         { toAll("\n"); }
-
-  // ── Input ─────────────────────────────────────────────────────────────────
-  bool available() {
-    drainSerial();
-    return rxBuffer.length() > 0;
-  }
-
-  String readStringUntil(char c) {
-    drainSerial();
-    int idx = rxBuffer.indexOf(c);
-    if (idx == -1) return "";
-    String result = rxBuffer.substring(0, idx);
-    rxBuffer = rxBuffer.substring(idx + 1);
-    return result;
-  }
-
-  // Called from BLE RX callback
-  void injectBLE(const String& data) {
-    rxBuffer += data;
-  }
-
-private:
-  String rxBuffer = "";
-
-  void drainSerial() {
-    while (Serial.available()) {
-      rxBuffer += (char)Serial.read();
+  void ensureBleRxStream() {
+    if (bleRxStream_ == nullptr) {
+      bleRxStream_ = xStreamBufferCreateStatic(
+          kBleRxCapacity, 1, bleRxStorage_, &bleRxStruct_);
     }
   }
 
-  void toAll(const String& s) {
-    Serial.print(s);
-    if (!deviceConnected || !pTxCharacteristic) return;
-    const uint8_t* data = (const uint8_t*)s.c_str();
-    size_t len = s.length();
-    for (size_t i = 0; i < len; i += 20) {
-      size_t chunkLen = min((size_t)20, len - i);
-      pTxCharacteristic->setValue(data + i, chunkLen);
-      pTxCharacteristic->notify();
-      delay(10);
+  // ── Output (Print) ────────────────────────────────────────────────────────
+  size_t write(uint8_t byte) override {
+    return write(&byte, 1);
+  }
+
+  size_t write(const uint8_t* buffer, size_t size) override {
+    if (buffer == nullptr || size == 0) return 0;
+    for (size_t i = 0; i < size; ++i) {
+      if (txLen_ >= sizeof(txLine_)) {
+        flushTx();
+      }
+      const char c = static_cast<char>(buffer[i]);
+      txLine_[txLen_++] = c;
+      if (c == '\n') {
+        flushTx();
+      }
+    }
+    return size;
+  }
+
+  // ── Input ─────────────────────────────────────────────────────────────────
+  // Called from the NimBLE GATT write callback task; non-blocking, no heap use.
+  void injectBLE(const uint8_t* data, size_t len) {
+    if (bleRxStream_ == nullptr || data == nullptr || len == 0) return;
+    const size_t sent = xStreamBufferSend(bleRxStream_, data, len, 0);
+    if (sent < len) {
+      bleRxOverflow_.store(true, std::memory_order_release);
+    }
+  }
+
+  template <typename OnLine, typename OnOverflow>
+  void pollLines(OnLine onLine, OnOverflow onOverflow) {
+    char chunk[64];
+
+    size_t serialBudget = 512;
+    while (serialBudget > 0 && Serial.available() > 0) {
+      size_t count = 0;
+      while (count < sizeof(chunk) && serialBudget > 0 && Serial.available() > 0) {
+        const int byte = Serial.read();
+        if (byte < 0) break;
+        chunk[count++] = static_cast<char>(byte);
+        --serialBudget;
+      }
+      feedChunk(chunk, count, onLine, onOverflow);
+    }
+
+    if (bleRxStream_ != nullptr) {
+      size_t bleBudget = 512;
+      while (bleBudget > 0) {
+        const size_t toRead =
+            bleBudget < sizeof(chunk) ? bleBudget : sizeof(chunk);
+        const size_t count = xStreamBufferReceive(bleRxStream_, chunk, toRead, 0);
+        if (count == 0) break;
+        bleBudget -= count;
+        feedChunk(chunk, count, onLine, onOverflow);
+      }
+    }
+
+    if (bleRxOverflow_.exchange(false, std::memory_order_acq_rel)) {
+      if (lineBuffer_.markOverflow()) {
+        onOverflow();
+      }
+    }
+  }
+
+private:
+  static constexpr size_t kBleRxCapacity = 256;
+  static constexpr size_t kTxLineCapacity = 256;
+  static constexpr size_t kDefaultBleChunk = 20;
+
+  char txLine_[kTxLineCapacity] = {0};
+  size_t txLen_ = 0;
+
+  uint8_t bleRxStorage_[kBleRxCapacity] = {0};
+  StaticStreamBuffer_t bleRxStruct_{};
+  StreamBufferHandle_t bleRxStream_ = nullptr;
+  std::atomic<bool> bleRxOverflow_{false};
+  LineBuffer lineBuffer_;
+
+  size_t bleChunkSize() const {
+    if (pServer != nullptr && pServer->getConnectedCount() > 0) {
+      const uint16_t mtu = pServer->getPeerMTU(pServer->getConnId());
+      if (mtu > 23) {
+        const size_t payload = static_cast<size_t>(mtu - 3);
+        return payload < kTxLineCapacity ? payload : kTxLineCapacity;
+      }
+    }
+    return kDefaultBleChunk;
+  }
+
+  void flushTx() {
+    if (txLen_ == 0) return;
+    Serial.write(reinterpret_cast<const uint8_t*>(txLine_), txLen_);
+    if (deviceConnected.load(std::memory_order_acquire) &&
+        pTxCharacteristic != nullptr) {
+      const size_t chunkLimit = bleChunkSize();
+      for (size_t i = 0; i < txLen_; i += chunkLimit) {
+        const size_t chunkLen =
+            (txLen_ - i < chunkLimit) ? (txLen_ - i) : chunkLimit;
+        pTxCharacteristic->setValue(
+            reinterpret_cast<const uint8_t*>(txLine_ + i), chunkLen);
+        pTxCharacteristic->notify();
+        if (i + chunkLen < txLen_) {
+          delay(10);
+        }
+      }
+    }
+    txLen_ = 0;
+  }
+
+  template <typename OnLine, typename OnOverflow>
+  void feedChunk(const char* chunk, size_t count,
+                 OnLine& onLine, OnOverflow& onOverflow) {
+    size_t consumed = 0;
+    while (consumed < count) {
+      const LineBuffer::Status status =
+          lineBuffer_.feed(chunk, count, &consumed);
+      if (status == LineBuffer::Status::kLine) {
+        onLine(lineBuffer_.line(), lineBuffer_.lineLength());
+      } else if (status == LineBuffer::Status::kTooLong) {
+        onOverflow();
+      }
     }
   }
 };
@@ -105,23 +183,24 @@ CombiSerialClass CombiSerial;
 
 // ─── BLE Callbacks ──────────────────────────────────────────────────────────
 
+// Callbacks run on the NimBLE task, so they only record state for loop().
 class ServerCallbacks : public BLEServerCallbacks {
-  void onConnect(BLEServer* pServer) {
-    deviceConnected = true;
-    advertising = false;
-    CombiSerial.println("Client connected");
+  void onConnect(BLEServer* /*pServer*/) override {
+    deviceConnected.store(true, std::memory_order_release);
+    bleConnectPending.store(true, std::memory_order_release);
   }
-  void onDisconnect(BLEServer* pServer) {
-    deviceConnected = false;
-    CombiSerial.println("Client disconnected");
+  void onDisconnect(BLEServer* /*pServer*/) override {
+    deviceConnected.store(false, std::memory_order_release);
+    bleDisconnectPending.store(true, std::memory_order_release);
   }
 };
 
 class RxCallbacks : public BLECharacteristicCallbacks {
-  void onWrite(BLECharacteristic* pCharacteristic) {
-    String value = pCharacteristic->getValue();
-    if (value.length() > 0) {
-      CombiSerial.injectBLE(value);
+  void onWrite(BLECharacteristic* pCharacteristic) override {
+    const uint8_t* data = pCharacteristic->getData();
+    const size_t len = pCharacteristic->getLength();
+    if (data != nullptr && len > 0) {
+      CombiSerial.injectBLE(data, len);
     }
   }
 };
@@ -129,21 +208,26 @@ class RxCallbacks : public BLECharacteristicCallbacks {
 // ─── BLE Init ───────────────────────────────────────────────────────────────
 
 void initBLE() {
+  CombiSerial.ensureBleRxStream();
   BLEDevice::init("NFC Config");
   pServer = BLEDevice::createServer();
-  pServer->setCallbacks(new ServerCallbacks());
+
+  static ServerCallbacks serverCallbacks;
+  pServer->setCallbacks(&serverCallbacks);
 
   BLEService* pService = pServer->createService(SERVICE_UUID);
 
+  // NimBLE (ESP32-C3 core 3.3.7) automatically creates the 0x2902 CCCD
+  // descriptor for PROPERTY_NOTIFY; BLE2902 is deprecated and a no-op.
   pTxCharacteristic = pService->createCharacteristic(
     CHAR_UUID_TX, BLECharacteristic::PROPERTY_NOTIFY
   );
-  pTxCharacteristic->addDescriptor(new BLE2902());
 
   BLECharacteristic* pRxCharacteristic = pService->createCharacteristic(
     CHAR_UUID_RX, BLECharacteristic::PROPERTY_WRITE
   );
-  pRxCharacteristic->setCallbacks(new RxCallbacks());
+  static RxCallbacks rxCallbacks;
+  pRxCharacteristic->setCallbacks(&rxCallbacks);
 
   pService->start();
 
@@ -161,23 +245,35 @@ void initBLE() {
 #define ADDR_MAGIC 3
 
 // Zero means not configured. An unconfigured box must never write to a wand.
-uint8_t  spotId   = 0;
-uint16_t huntYear = 0;
+uint8_t  spotId          = 0;
+uint16_t huntYear        = 0;
+bool     configPersisted = false;
 
 bool isConfigured() {
   return spotId >= 1 && spotId <= 64 && huntYear >= 2000 && huntYear <= 2100;
 }
 
-void saveConfig() {
+void printConfig() {
+  CombiSerial.print("CONFIG:");
+  CombiSerial.print(spotId);
+  CombiSerial.print(",");
+  CombiSerial.println(huntYear);
+}
+
+void saveConfig(bool changed) {
+  if (!changed && configPersisted) {
+    printConfig();
+    CombiSerial.println("OK: Config saved to EEPROM.");
+    return;
+  }
+
   EEPROM.write(ADDR_SPOT_ID, spotId);
   EEPROM.write(ADDR_HUNT_YEAR,     (uint8_t)(huntYear >> 8));
   EEPROM.write(ADDR_HUNT_YEAR + 1, (uint8_t)(huntYear & 0xFF));
   EEPROM.write(ADDR_MAGIC, EEPROM_MAGIC);
   if (EEPROM.commit()) {
-    CombiSerial.print("CONFIG:");
-    CombiSerial.print(spotId);
-    CombiSerial.print(",");
-    CombiSerial.println(huntYear);
+    configPersisted = true;
+    printConfig();
     CombiSerial.println("OK: Config saved to EEPROM.");
   } else {
     CombiSerial.println("ERROR: EEPROM commit failed.");
@@ -189,15 +285,17 @@ void loadConfig() {
   if (EEPROM.read(ADDR_MAGIC) == EEPROM_MAGIC) {
     spotId   = EEPROM.read(ADDR_SPOT_ID);
     huntYear = (uint16_t)(EEPROM.read(ADDR_HUNT_YEAR) << 8) | EEPROM.read(ADDR_HUNT_YEAR + 1);
+    configPersisted = true;
     CombiSerial.println("Config loaded from EEPROM.");
   } else {
+    configPersisted = false;
     CombiSerial.println("No saved configuration.");
   }
 }
 
 // ─── UID Helpers ────────────────────────────────────────────────────────────
 
-uint8_t  lastUid[10]  = {0};
+uint8_t  lastUid[10]   = {0};
 uint8_t  lastUidLength = 0;
 uint32_t lastSeenAt    = 0;
 
@@ -231,44 +329,49 @@ void rememberUid(const uint8_t* uid, uint8_t uidLength) {
 
 // ─── Serial Command Handler ──────────────────────────────────────────────────
 
-String serialBuffer;
+void processSerialCommand(const char* raw, size_t rawLen) {
+  size_t start = 0;
+  while (start < rawLen && (raw[start] == ' ' || raw[start] == '\t')) {
+    ++start;
+  }
+  size_t end = rawLen;
+  while (end > start && (raw[end - 1] == ' ' || raw[end - 1] == '\t')) {
+    --end;
+  }
+  const size_t len = end - start;
+  if (len == 0) return;
 
-void processSerialCommand(const String& cmd) {
-  String trimmed = cmd;
-  trimmed.trim();
+  const char* cmd = raw + start;
 
-  if (trimmed == "getConfig") {
-    CombiSerial.print("CONFIG:");
-    CombiSerial.print(spotId);
-    CombiSerial.print(",");
-    CombiSerial.println(huntYear);
+  if (len == 9 && memcmp(cmd, "getConfig", 9) == 0) {
+    printConfig();
     return;
   }
 
-  if (trimmed.startsWith("setSpot:")) {
-    String valStr = trimmed.substring(8);
-    valStr.trim();
-    const long val = valStr.toInt();
-    if (val >= 1 && val <= 64) {
-      spotId = static_cast<uint8_t>(val);
+  if (len >= 8 && memcmp(cmd, "setSpot:", 8) == 0) {
+    uint32_t val = 0;
+    if (parseStrictUint(cmd + 8, len - 8, 1, 64, &val)) {
+      const uint8_t nextSpot = static_cast<uint8_t>(val);
+      const bool changed = (spotId != nextSpot);
+      spotId = nextSpot;
       CombiSerial.print("OK: spotId = ");
       CombiSerial.println(spotId);
-      saveConfig();
+      saveConfig(changed);
     } else {
       CombiSerial.println("ERROR: spot must be 1-64");
     }
     return;
   }
 
-  if (trimmed.startsWith("setYear:")) {
-    String valStr = trimmed.substring(8);
-    valStr.trim();
-    const long val = valStr.toInt();
-    if (val >= 2000 && val <= 2100) {
-      huntYear = static_cast<uint16_t>(val);
+  if (len >= 8 && memcmp(cmd, "setYear:", 8) == 0) {
+    uint32_t val = 0;
+    if (parseStrictUint(cmd + 8, len - 8, 2000, 2100, &val)) {
+      const uint16_t nextYear = static_cast<uint16_t>(val);
+      const bool changed = (huntYear != nextYear);
+      huntYear = nextYear;
       CombiSerial.print("OK: huntYear = ");
       CombiSerial.println(huntYear);
-      saveConfig();
+      saveConfig(changed);
     } else {
       CombiSerial.println("ERROR: year must be 2000-2100");
     }
@@ -282,25 +385,30 @@ void processSerialCommand(const String& cmd) {
 }
 
 void handleSerialInput() {
-  while (CombiSerial.available()) {
-    String line = CombiSerial.readStringUntil('\n');
-    line.trim();
-    if (line.length() > 0) {
-      processSerialCommand(line);
-    }
-  }
+  CombiSerial.pollLines(
+      [](const char* line, size_t len) { processSerialCommand(line, len); },
+      []() { CombiSerial.println("ERROR: line too long"); });
 }
 
 // ─── BLE Button Tick (call from loop) ───────────────────────────────────────
 
 void tickBLE(uint8_t buttonPin) {
-  if (digitalRead(buttonPin) == LOW && !deviceConnected) {
+  if (bleConnectPending.exchange(false, std::memory_order_acq_rel)) {
+    advertising = false;
+    CombiSerial.println("Client connected");
+  }
+  if (bleDisconnectPending.exchange(false, std::memory_order_acq_rel)) {
+    CombiSerial.println("Client disconnected");
+  }
+
+  const bool connected = deviceConnected.load(std::memory_order_acquire);
+  if (digitalRead(buttonPin) == LOW && !connected) {
     if (!advertising) {
       CombiSerial.println("BLE advertising started");
       pAdvertising->start();
       advertising = true;
     }
-  } else if (!deviceConnected && advertising) {
+  } else if (!connected && advertising) {
     pAdvertising->stop();
     advertising = false;
     CombiSerial.println("BLE advertising stopped");

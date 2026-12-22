@@ -1,3 +1,4 @@
+// Kept from initial ESP32-C3 bring-up; removing it is unverified on hardware.
 #pragma GCC optimize("O0")
 
 #include <Wire.h>
@@ -10,26 +11,30 @@
 // GPIO8  -> SDA
 // GPIO10 -> SCL
 // GPIO9  -> Boot button (used to enable BLE advertising)
-// GPIO7  -> Onboard LED (active low on LOLIN C3 Mini)
+// GPIO7  -> Onboard LED (mono LED on C3 Mini v1.0.0; WS2812 RGB on v2.1.0)
 // 3V3    -> VCC
 // GND    -> GND
 
 constexpr uint8_t kI2cSdaPin          = 8;
 constexpr uint8_t kI2cSclPin          = 10;
 constexpr uint8_t kButtonPin          = 9;
-constexpr uint8_t kLedPin             = 7;   // LOLIN C3 Mini onboard LED
+constexpr uint8_t kLedPin             = 7;
+constexpr uint8_t kLedOn              = HIGH;
+constexpr uint8_t kLedOff             = LOW;
 constexpr uint8_t kPn532I2cAddress    = 0x24;
 
-constexpr uint16_t kPn532BootDelayMs  = 2000;
-constexpr uint16_t kRetryIntervalMs   = 2000;
+constexpr uint16_t kPn532BootDelayMs       = 2000;
+constexpr uint16_t kRetryIntervalMs        = 2000;
+constexpr uint32_t kHealthCheckIntervalMs  = 5000;
 constexpr uint8_t  kPassiveActivationRetries = 0x20;
-constexpr uint16_t kCiuRfCfgRegister  = 0x6316;
+constexpr uint16_t kCiuRfCfgRegister       = 0x6316;
 
 PN532_I2C pn532I2c(Wire);
 PN532     pn532(pn532I2c);
 
-uint32_t lastRetryAt = 0;
-bool     initialized = false;
+uint32_t lastRetryAt   = 0;
+uint32_t lastHealthyAt = 0;
+bool     initialized   = false;
 
 // ─── PN532 Helpers ──────────────────────────────────────────────────────────
 
@@ -144,6 +149,7 @@ void configurePn532(uint32_t versionData) {
 
   CombiSerial.println("Ready. Present NTAG216 tag.");
   initialized = true;
+  lastHealthyAt = millis();
 }
 
 bool tryInitPn532() {
@@ -188,14 +194,41 @@ void reportOutcome(SpotOutcome outcome) {
   }
 }
 
+void handleTag(const uint8_t* uid, uint8_t uidLength) {
+  const uint32_t now = millis();
+  if (sameUid(uid, uidLength) && (now - lastSeenAt) < kReadDebounceMs) {
+    lastSeenAt = now;  // A wand held in place is handled once.
+    return;
+  }
+
+  CombiSerial.println();
+  CombiSerial.print("Tag UID(");
+  CombiSerial.print(uidLength);
+  CombiSerial.print("): ");
+  printUid(uid, uidLength);
+  CombiSerial.println();
+
+  if (uidLength != 7) {
+    CombiSerial.println("Not NTAG21x/Ultralight (UID != 7 bytes), skipping write.");
+  } else if (!isConfigured()) {
+    CombiSerial.println("NOT CONFIGURED: set the hunt year and spot ID first. Nothing was written.");
+  } else {
+    const SpotOutcome outcome =
+        spotWriter.collect(tagPages, uid, uidLength, huntYear, spotId);
+    reportOutcome(outcome);
+    if (outcome == SpotOutcome::kTryAgain) return;
+  }
+  rememberUid(uid, uidLength);
+}
+
 // ─── Setup ──────────────────────────────────────────────────────────────────
 
-void setup() {  
+void setup() {
   CombiSerial.begin(115200);
   delay(200);
 
   pinMode(kLedPin, OUTPUT);
-  digitalWrite(kLedPin, LOW);  // Off (active low on C3 Mini)
+  digitalWrite(kLedPin, kLedOff);
   pinMode(kButtonPin, INPUT_PULLUP);
 
   initBLE();
@@ -221,7 +254,8 @@ void setup() {
 
   if (!tryInitPn532()) {
     CombiSerial.println("PN532 not detected. Will retry every 2 s.");
-    digitalWrite(kLedPin, HIGH);  // On
+    lastRetryAt = millis();
+    digitalWrite(kLedPin, kLedOn);
   }
 }
 
@@ -237,54 +271,30 @@ void loop() {
       lastRetryAt = now;
       if (!tryInitPn532()) {
         CombiSerial.println("PN532 still not detected, retrying...");
-        digitalWrite(kLedPin, !digitalRead(kLedPin));  // Toggle
+        digitalWrite(kLedPin, digitalRead(kLedPin) == kLedOn ? kLedOff : kLedOn);
       } else {
-        digitalWrite(kLedPin, LOW);  // Off
+        digitalWrite(kLedPin, kLedOff);
       }
     }
     delay(50);
     return;
   }
 
-  uint8_t uid[7]    = {0};
+  uint8_t uid[10];  // The library copies whatever length the tag reports.
   uint8_t uidLength = 0;
-  bool found = pn532.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLength);
-  if (!found) {
-    delay(kPollIntervalMs);
-    return;
+  if (pn532.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLength)) {
+    lastHealthyAt = millis();
+    handleTag(uid, uidLength);
+  } else if (millis() - lastHealthyAt >= kHealthCheckIntervalMs) {
+    if (pn532.getFirmwareVersion()) {
+      lastHealthyAt = millis();
+    } else {
+      CombiSerial.println("PN532 lost. Will retry every 2 s.");
+      initialized = false;
+      lastRetryAt = millis();
+      digitalWrite(kLedPin, kLedOn);
+    }
   }
 
-  const uint32_t now = millis();
-  if (sameUid(uid, uidLength) && (now - lastSeenAt) < kReadDebounceMs) {
-    lastSeenAt = now;  // A wand held in place is handled once.
-    delay(kPollIntervalMs);
-    return;
-  }
-
-  CombiSerial.println();
-  CombiSerial.print("Tag UID(");
-  CombiSerial.print(uidLength);
-  CombiSerial.print("): ");
-  printUid(uid, uidLength);
-  CombiSerial.println();
-
-  if (uidLength != 7) {
-    CombiSerial.println("Not NTAG21x/Ultralight (UID != 7 bytes), skipping write.");
-    rememberUid(uid, uidLength);
-    delay(kPollIntervalMs);
-    return;
-  }
-
-  if (!isConfigured()) {
-    CombiSerial.println("NOT CONFIGURED: set the hunt year and spot ID first. Nothing was written.");
-    rememberUid(uid, uidLength);
-    delay(kPollIntervalMs);
-    return;
-  }
-
-  const SpotOutcome outcome =
-      spotWriter.collect(tagPages, uid, uidLength, huntYear, spotId);
-  reportOutcome(outcome);
-  if (outcome != SpotOutcome::kTryAgain) rememberUid(uid, uidLength);
   delay(kPollIntervalMs);
 }

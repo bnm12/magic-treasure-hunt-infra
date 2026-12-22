@@ -17,6 +17,7 @@ const firmware = path.join(root, "arduino", "esp32");
 const tests = {
   wand_codec_test: ["WandNdefCodec.cpp"],
   spot_writer_test: ["SpotWriter.cpp", "WandNdefCodec.cpp"],
+  line_buffer_test: [],
 };
 
 if (!fs.existsSync(compiler)) {
