@@ -4,7 +4,7 @@
 #include <PN532_I2C.h>
 #include <PN532.h>
 #include "HuntShared.h"
-#include "WandNdefCodec.h"
+#include "SpotWriter.h"
 
 // ─── C3 Mini Pinout ─────────────────────────────────────────────────────────
 // GPIO8  -> SDA
@@ -33,22 +33,42 @@ bool     initialized = false;
 
 // ─── PN532 Helpers ──────────────────────────────────────────────────────────
 
-bool readPage(uint8_t page, uint8_t* data) {
-  if (pn532.mifareultralight_ReadPage(page, data)) return true;
-  delay(10);
-  return pn532.mifareultralight_ReadPage(page, data);
-}
+// Talks to the tag through the PN532 transport directly. The library's
+// mifareultralight_* helpers refuse to read past page 63, discard 12 of the 16
+// bytes each READ returns, and report refused writes as successful.
+class Pn532TagPages : public TagPages {
+ public:
+  bool read(uint8_t firstPage, uint8_t out[16]) override {
+    const uint8_t command[] = {kInDataExchange, kTagNumber, kTagRead, firstPage};
+    uint8_t response[17];
+    if (!exchange(command, sizeof(command), response, sizeof(response))) return false;
+    memcpy(out, response + 1, 16);
+    return true;
+  }
 
-bool readCcPageStable(uint8_t* ccOut) {
-  uint8_t ccA[4] = {0};
-  uint8_t ccB[4] = {0};
-  if (!readPage(kCcPage, ccA)) return false;
-  delay(10);
-  if (!readPage(kCcPage, ccB)) return false;
-  if (memcmp(ccA, ccB, sizeof(ccA)) != 0) return false;
-  memcpy(ccOut, ccA, sizeof(ccA));
-  return true;
-}
+  bool write(uint8_t page, const uint8_t data[4]) override {
+    const uint8_t command[] = {kInDataExchange, kTagNumber, kTagWrite, page,
+                               data[0], data[1], data[2], data[3]};
+    uint8_t response[1];
+    return exchange(command, sizeof(command), response, sizeof(response));
+  }
+
+ private:
+  static constexpr uint8_t kInDataExchange = 0x40;
+  static constexpr uint8_t kTagNumber = 1;  // readPassiveTargetID selects one tag
+  static constexpr uint8_t kTagRead = 0x30;
+  static constexpr uint8_t kTagWrite = 0xA2;
+
+  bool exchange(const uint8_t* command, uint8_t commandLength,
+                uint8_t* response, uint8_t responseLength) {
+    if (pn532I2c.writeCommand(command, commandLength) != 0) return false;
+    const int16_t received = pn532I2c.readResponse(response, responseLength, 1000);
+    return received == responseLength && (response[0] & 0x3F) == 0;
+  }
+};
+
+Pn532TagPages tagPages;
+SpotWriter    spotWriter;
 
 bool unstickI2cBusIfNeeded() {
   pinMode(kI2cSdaPin, INPUT_PULLUP);
@@ -139,232 +159,33 @@ bool tryInitPn532() {
   return true;
 }
 
-// ─── NDEF Read/Write ─────────────────────────────────────────────────────────
+// ─── Spot Outcome ───────────────────────────────────────────────────────────
 
-bool readRawNdefFromTag(uint8_t* outMessage, size_t outCap, size_t* outLen) {
-  uint8_t cc[4] = {0};
-  if (!readCcPageStable(cc)) {
-    CombiSerial.println("Failed to read CC page.");
-    return false;
-  }
-
-  const size_t userCapacityBytes = (size_t)cc[2] * 8;
-  if (userCapacityBytes == 0 || userCapacityBytes > kMaxUserAreaBytes) {
-    CombiSerial.println("Unsupported tag capacity.");
-    return false;
-  }
-
-  static uint8_t rawBuf[kMaxUserAreaBytes];
-  memset(rawBuf, 0, sizeof(rawBuf));
-
-  size_t rawLen = 0;
-  const size_t pagesToRead = (userCapacityBytes + 3) / 4;
-  for (size_t i = 0; i < pagesToRead; i++) {
-    uint8_t pageData[4] = {0};
-    if (!readPage((uint8_t)(kUserStartPage + i), pageData)) {
-      CombiSerial.print("Read failed at page ");
-      CombiSerial.println((int)(kUserStartPage + i));
+// The one place that tells the visitor what happened. Lights and sound go here.
+void reportOutcome(SpotOutcome outcome) {
+  switch (outcome) {
+    case SpotOutcome::kCollected:
+      CombiSerial.print("SUCCESS: spot ");
+      CombiSerial.print(spotId);
+      CombiSerial.print(" written to year ");
+      CombiSerial.println(huntYear);
       break;
-    }
-
-    memcpy(rawBuf + rawLen, pageData, 4);
-    rawLen += 4;
-
-    size_t ndefOff = 0;
-    size_t ndefLen = 0;
-    if (findNdefTlv(rawBuf, rawLen, &ndefOff, &ndefLen) && ndefOff + ndefLen <= rawLen) {
-      if (ndefLen > outCap) {
-        CombiSerial.println("NDEF message too large for buffer.");
-        return false;
-      }
-      memcpy(outMessage, rawBuf + ndefOff, ndefLen);
-      *outLen = ndefLen;
-      return true;
-    }
-
-    yield();
-  }
-
-  return false;
-}
-
-bool probeBlankUserArea(bool* isBlank) {
-  if (!isBlank) return false;
-  *isBlank = true;
-  constexpr uint8_t kProbePages = 4;
-  for (uint8_t i = 0; i < kProbePages; i++) {
-    uint8_t pageData[4] = {0};
-    if (!readPage((uint8_t)(kUserStartPage + i), pageData)) return false;
-    for (uint8_t b = 0; b < 4; b++) {
-      if (pageData[b] != 0x00) { *isBlank = false; return true; }
-    }
-  }
-  return true;
-}
-
-bool writeRawNdefToTag(const uint8_t* message, size_t messageLength) {
-  uint8_t ccCheck[4] = {0};
-  if (!readCcPageStable(ccCheck)) {
-    CombiSerial.println("Tag coupling unstable; refusing raw NDEF write.");
-    return false;
-  }
-  const size_t capacity = static_cast<size_t>(ccCheck[2]) * 8;
-  if (capacity == 0 || capacity > kMaxUserAreaBytes) {
-    CombiSerial.println("Unsupported tag capacity for raw NDEF write.");
-    return false;
-  }
-  const size_t headerLength = messageLength < 0xFF ? 2 : 4;
-  const size_t usedLength = headerLength + messageLength + 1;
-  const size_t writeLength = (usedLength + 3) & ~static_cast<size_t>(3);
-  if (writeLength > capacity || writeLength > kMaxUserAreaBytes) {
-    CombiSerial.println("NDEF output exceeds deterministic tag capacity.");
-    return false;
-  }
-  static uint8_t encoded[kMaxUserAreaBytes] = {0};
-  memset(encoded, 0, sizeof(encoded));
-  encoded[0] = 0x03;
-  if (messageLength < 0xFF) {
-    encoded[1] = static_cast<uint8_t>(messageLength);
-  } else {
-    encoded[1] = 0xFF;
-    encoded[2] = static_cast<uint8_t>((messageLength >> 8) & 0xFF);
-    encoded[3] = static_cast<uint8_t>(messageLength & 0xFF);
-  }
-  memcpy(encoded + headerLength, message, messageLength);
-  encoded[headerLength + messageLength] = 0xFE;
-
-  for (size_t offset = 0; offset < writeLength; offset += 4) {
-    if (!pn532.mifareultralight_WritePage(
-            static_cast<uint8_t>(kUserStartPage + offset / 4), encoded + offset)) {
-      CombiSerial.print("Raw NDEF write failed at page ");
-      CombiSerial.println(static_cast<int>(kUserStartPage + offset / 4));
-      return false;
-    }
-  }
-  return true;
-}
-
-void printCodecType(const WandNdefCodec::Message& message,
-                    const WandNdefCodec::Record& record) {
-  CombiSerial.print("Type=");
-  const uint8_t* type = WandNdefCodec::typeBytes(&message, &record);
-  for (size_t index = 0; index < record.typeLength; ++index) {
-    CombiSerial.print(static_cast<char>(type[index]));
-  }
-}
-
-bool writeSpotToTag(uint8_t* uid, uint8_t uidLength) {
-  if (spotId < 1 || spotId > 64) {
-    CombiSerial.println("spotId must be in range 1..64.");
-    return false;
-  }
-  static uint8_t existingNdef[kMaxUserAreaBytes];
-  size_t existingNdefLen = 0;
-  const bool hasExistingNdef = readRawNdefFromTag(existingNdef, sizeof(existingNdef), &existingNdefLen);
-
-  if (!hasExistingNdef) {
-    bool isBlank = false;
-    if (!probeBlankUserArea(&isBlank)) {
-      CombiSerial.println("Could not safely verify tag blank state; refusing write.");
-      return false;
-    }
-    if (!isBlank) {
-      CombiSerial.println("Existing tag data is unreadable; refusing write to avoid data loss.");
-      return false;
-    }
-    CombiSerial.println("ERROR: Blank tag detected; missing wand metadata (x-hunt:meta). Refusing write.");
-    return false;
-  }
-  (void)uid;
-  (void)uidLength;
-
-  static uint8_t parseStorage[kMaxUserAreaBytes];
-  static uint8_t planStorage[kMaxUserAreaBytes];
-  static uint8_t plannedNdef[kMaxUserAreaBytes];
-  size_t plannedNdefLen = 0;
-  WandNdefCodec::Diagnostics diagnostics;
-  WandNdefCodec::initDiagnostics(&diagnostics);
-  const WandNdefCodec::Status planStatus = WandNdefCodec::planSpotWrite(
-      existingNdef, existingNdefLen, huntYear, spotId, parseStorage,
-      sizeof(parseStorage), planStorage, sizeof(planStorage), plannedNdef,
-      sizeof(plannedNdef), &plannedNdefLen, &diagnostics);
-  if (planStatus != WandNdefCodec::kOk) {
-    CombiSerial.print("ERROR: codec refused spot write (status ");
-    CombiSerial.print(static_cast<int>(planStatus));
-    CombiSerial.println("). Initialize the wand or repair its metadata first.");
-    return false;
-  }
-
-  if (!writeRawNdefToTag(plannedNdef, plannedNdefLen)) {
-    CombiSerial.println("Failed to write codec-produced NDEF message.");
-    return false;
-  }
-
-  static uint8_t verifyNdef[kMaxUserAreaBytes];
-  size_t verifyNdefLen = 0;
-  if (!readRawNdefFromTag(verifyNdef, sizeof(verifyNdef), &verifyNdefLen)) {
-    CombiSerial.println("WARNING: Write completed but NDEF readback failed.");
-    return false;
-  }
-
-  static uint8_t expectedStorage[kMaxUserAreaBytes];
-  static uint8_t verifyStorage[kMaxUserAreaBytes];
-  WandNdefCodec::Message expectedMessage;
-  WandNdefCodec::Message verifyMessage;
-  WandNdefCodec::initMessage(&expectedMessage, expectedStorage,
-                             sizeof(expectedStorage));
-  WandNdefCodec::initMessage(&verifyMessage, verifyStorage,
-                             sizeof(verifyStorage));
-  if (WandNdefCodec::parse(plannedNdef, plannedNdefLen, &expectedMessage) !=
-          WandNdefCodec::kOk ||
-      WandNdefCodec::parse(verifyNdef, verifyNdefLen, &verifyMessage) !=
-          WandNdefCodec::kOk) {
-    CombiSerial.println("WARNING: Codec readback parse failed.");
-    return false;
-  }
-  (void)expectedStorage;
-  (void)verifyStorage;
-  if (!WandNdefCodec::semanticallyEquivalent(&expectedMessage, &verifyMessage)) {
-    CombiSerial.println("WARNING: NDEF readback is not semantically equivalent.");
-    return false;
-  }
-
-  CombiSerial.print("NDEF readback length: ");
-  CombiSerial.print(static_cast<int>(verifyNdefLen));
-  CombiSerial.println(" bytes");
-  CombiSerial.print("NDEF records: ");
-  CombiSerial.println(static_cast<int>(verifyMessage.recordCount));
-  for (size_t i = 0; i < verifyMessage.recordCount; ++i) {
-    const WandNdefCodec::Record& vr = verifyMessage.records[i];
-    CombiSerial.print("  #");
-    CombiSerial.print(static_cast<int>(i + 1));
-    CombiSerial.print(" TNF=");
-    CombiSerial.print(static_cast<int>(vr.tnf));
-    CombiSerial.print(" ");
-    printCodecType(verifyMessage, vr);
-    CombiSerial.print(" PayloadLen=");
-    CombiSerial.println(static_cast<int>(vr.payloadLength));
-  }
-
-  CombiSerial.print("SUCCESS: spot ");
-  CombiSerial.print(spotId);
-  CombiSerial.print(" written to year ");
-  CombiSerial.println(huntYear);
-  WandNdefCodec::LedgerRead readback;
-  WandNdefCodec::inspect(&verifyMessage, &readback);
-  for (size_t i = 0; i < readback.huntCount; ++i) {
-    if (readback.hunts[i].year == huntYear) {
-      uint8_t huntPayload[8] = {0};
-      uint64_t mask = readback.hunts[i].mask;
-      for (int byte = 7; byte >= 0; --byte) {
-        huntPayload[byte] = static_cast<uint8_t>(mask & 0xff);
-        mask >>= 8;
-      }
-      printHuntPayload(huntPayload);
+    case SpotOutcome::kAlreadyCollected:
+      CombiSerial.print("ALREADY COLLECTED: spot ");
+      CombiSerial.print(spotId);
+      CombiSerial.print(" year ");
+      CombiSerial.println(huntYear);
       break;
-    }
+    case SpotOutcome::kTryAgain:
+      CombiSerial.println("TRY AGAIN: hold the wand still until it is done.");
+      break;
+    case SpotOutcome::kNotSetUp:
+      CombiSerial.println("NOT SET UP: initialize this wand first. Nothing was written.");
+      break;
+    case SpotOutcome::kNoRoom:
+      CombiSerial.println("NO ROOM: the wand is full. Shorten Record 1. Nothing was written.");
+      break;
   }
-  return true;
 }
 
 // ─── Setup ──────────────────────────────────────────────────────────────────
@@ -435,6 +256,7 @@ void loop() {
 
   const uint32_t now = millis();
   if (sameUid(uid, uidLength) && (now - lastSeenAt) < kReadDebounceMs) {
+    lastSeenAt = now;  // A wand held in place is handled once.
     delay(kPollIntervalMs);
     return;
   }
@@ -453,7 +275,9 @@ void loop() {
     return;
   }
 
-  writeSpotToTag(uid, uidLength);
-  rememberUid(uid, uidLength);
+  const SpotOutcome outcome =
+      spotWriter.collect(tagPages, uid, uidLength, huntYear, spotId);
+  reportOutcome(outcome);
+  if (outcome != SpotOutcome::kTryAgain) rememberUid(uid, uidLength);
   delay(kPollIntervalMs);
 }

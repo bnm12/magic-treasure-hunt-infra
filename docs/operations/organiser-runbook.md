@@ -226,7 +226,6 @@ After configuring, test the full loop before deploying the spot:
 
 ```
   Tag UID(7): 04:A1:B2:C3:D4:E5:F6
-  Metadata valid: 'Alice' (created 2026)
   SUCCESS: spot 3 written to year 2026
 ```
 
@@ -422,7 +421,6 @@ The terminal log shows exactly what the spot is doing. Connect to the spot box v
 
 ```
   Tag UID(7): 04:A1:B2:C3:D4:E5:F6
-  Metadata valid: 'Alice' (created 2026)
   SUCCESS: spot 3 written to year 2026
 ```
 
@@ -432,21 +430,40 @@ The terminal log shows exactly what the spot is doing. Connect to the spot box v
 
 ```
   Tag UID(7): 04:A1:B2:C3:D4:E5:F6
-  ERROR: Tag does not have valid wand metadata.
-  Initialize wands in website Toybox, then retry.
+  NOT SET UP: initialize this wand first. Nothing was written.
 ```
 
 → **Fix:** Initialise the wand at the organiser station (section 3.1).
 
 ---
 
-**Unstable read — wand moved during tap:**
+**The spot was already collected:**
 
 ```
-  Tag coupling unstable (CC read mismatch/fail); skipping write.
+  ALREADY COLLECTED: spot 3 year 2026
 ```
 
-→ **Fix:** The wand was moved before the read completed. Have the child tap and hold the wand completely still for 2 full seconds. If this happens repeatedly with the same wand on multiple spots, bring it to the hardware team — the coupling inside the tip may need adjustment.
+→ This is normal. Nothing was written, and the wand keeps its progress.
+
+---
+
+**The wand is full:**
+
+```
+  NO ROOM: the wand is full. Shorten Record 1. Nothing was written.
+```
+
+→ **Fix:** Write something shorter to Record 1 in the Toybox, then tap the spot again. Collected spots are not affected.
+
+---
+
+**Wand moved during tap:**
+
+```
+  TRY AGAIN: hold the wand still until it is done.
+```
+
+→ **Fix:** Tap again **on the same spot box, straight away**. The box remembers the wand and finishes a write that was cut short. Have the child tap and hold the wand completely still for 2 full seconds. If this happens repeatedly with the same wand on multiple spots, bring it to the hardware team — the coupling inside the tip may need adjustment.
 
 ---
 

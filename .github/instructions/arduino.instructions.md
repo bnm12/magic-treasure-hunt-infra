@@ -12,4 +12,5 @@ Read the [wand contract](../../docs/reference/wand-nfc-data-contract.md), [hardw
 - Validate `x-hunt:meta` before dependent hunt writes; this is a write gate, not cryptographic authentication.
 - Discover hunt records by `x-hunt:<YYYY>` type and year, never by physical order.
 - Preserve Record 1, metadata, prior hunt years, and unrelated records.
+- Keep the tag write rules in `SpotWriter`, which has no Arduino dependencies, and cover changes in `native/spot_writer_test.cpp`. The sketch only supplies page access and reports outcomes.
 - Refuse unsafe reads and report capacity or partial-write outcomes explicitly.

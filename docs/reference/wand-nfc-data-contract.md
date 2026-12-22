@@ -98,6 +98,24 @@ Record 1 writes do not modify hunt state and do not require metadata. The main
 website remains read-only for hunt state; management and debug writes use the
 same codec gate.
 
+### Spot box writes
+
+A wand can be lifted at any moment, so spot boxes write as little as possible:
+
+1. If the spot is already collected, write nothing. Duplicate records are left
+   for the next write that is needed.
+2. Check the complete result against the capacity the tag reports before
+   writing anything.
+3. Write only pages that change, from the end of the message to its start, so
+   the message length changes last. Stop at the first refused page.
+4. Read the result back and compare every byte before reporting success.
+5. If a write was not confirmed, finish it when the same wand is tapped on the
+   same box again. The box forgets this after a power cut or after starting a
+   write to another wand.
+
+Each tap ends in one outcome: collected, already collected, try again, not set
+up, or no room.
+
 ## Implementation
 
 The website and current ESP32 target share the language-neutral fixture

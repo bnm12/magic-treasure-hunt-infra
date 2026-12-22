@@ -18,9 +18,6 @@
 
 constexpr uint16_t kPollIntervalMs   = 60;
 constexpr uint16_t kReadDebounceMs   = 450;
-constexpr size_t   kMaxUserAreaBytes = 888;
-constexpr uint8_t  kCcPage           = 3;
-constexpr uint8_t  kUserStartPage    = 4;
 
 // Forward declaration so callbacks can reference CombiSerial
 class CombiSerialClass;
@@ -225,48 +222,6 @@ void rememberUid(const uint8_t* uid, uint8_t uidLength) {
   }
   lastUidLength = uidLength;
   lastSeenAt = millis();
-}
-
-// ─── NFC Helpers ────────────────────────────────────────────────────────────
-
-void printHuntPayload(const uint8_t* payload) {
-  CombiSerial.print("  Payload (hex): ");
-  for (uint8_t i = 0; i < 8; i++) {
-    printHexByte(payload[i]);
-    if (i < 7) CombiSerial.print(" ");
-  }
-  CombiSerial.println();
-
-  CombiSerial.print("  Payload (binary): ");
-  for (uint8_t i = 0; i < 8; i++) {
-    for (int8_t b = 7; b >= 0; --b) {
-      CombiSerial.print((int)((payload[i] >> b) & 1));
-    }
-    if (i < 7) CombiSerial.print(" ");
-  }
-  CombiSerial.println();
-}
-
-bool findNdefTlv(const uint8_t* data, size_t dataLen, size_t* valueOffset, size_t* valueLen) {
-  size_t i = 0;
-  while (i < dataLen) {
-    const uint8_t t = data[i++];
-    if (t == 0x00) continue;
-    if (t == 0xFE) return false;
-    if (i >= dataLen) return false;
-    size_t len = 0;
-    if (data[i] == 0xFF) {
-      if (i + 2 >= dataLen) return false;
-      len = ((size_t)data[i + 1] << 8) | data[i + 2];
-      i += 3;
-    } else {
-      len = data[i++];
-    }
-    if (i + len > dataLen) return false;
-    if (t == 0x03) { *valueOffset = i; *valueLen = len; return true; }
-    i += len;
-  }
-  return false;
 }
 
 // ─── Serial Command Handler ──────────────────────────────────────────────────

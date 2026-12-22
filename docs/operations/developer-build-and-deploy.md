@@ -29,7 +29,7 @@ browser, Web NFC hardware, or browser automation.
 The dev server is for local browser testing. Production output is the static
 `dist/` directory. The main website and management app are separate entry
 points in the same build. Run only the website tests with
-`npm run test:website`, or only the native codec tests with
+`npm run test:website`, or only the native firmware tests with
 `npm run test:native`.
 
 The website fixture at
@@ -41,10 +41,11 @@ repository root after changing the fixture:
 npm run generate:fixtures
 ```
 
-The native test runner compiles and executes the portable codec with the
-workspace's pinned Zig host compiler. The native seam has no Arduino,
-NDEF-library, BLE, EEPROM, or JSON dependency. It is compiled into the current
-ESP32 sketch as `WandNdefCodec.cpp`.
+The native test runner compiles and executes the portable firmware parts with
+the workspace's pinned Zig host compiler: the codec (`WandNdefCodec.cpp`) and
+the tag write rules (`SpotWriter.cpp`). They have no Arduino, NDEF-library, BLE,
+EEPROM, or JSON dependency. The spot writer tests lift a simulated wand after
+every possible page write and check that the next tap completes it.
 
 The separate Arduino CLI remains necessary for the target firmware build below.
 
@@ -138,6 +139,6 @@ Keep the wand still and retry. A non-blank tag that cannot be read safely must n
 
 ### Capacity or partial result
 
-Treat the reported result as authoritative. Do not retry blindly if the device reports a partial write; inspect the wand and preserve any records that were successfully written.
+`NO ROOM` means nothing was written. After `TRY AGAIN`, tap the same wand on the same box before using another wand: the box completes a write that was cut short. If the box lost power or handled another wand first, inspect the wand before writing to it again.
 
 See [wand-nfc-data-contract.md](../reference/wand-nfc-data-contract.md) for protocol invariants.
