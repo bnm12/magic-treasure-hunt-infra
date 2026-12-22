@@ -3,21 +3,21 @@
   "title": "The Dragon's Quest",
   "description": "Help the dragons find their lost treasures scattered across the city! Collect all the magical spots to complete the hunt.",
   "image": "images/hunt-banner.svg",
-  "imageAlt": "Dragons flying over a magical city",
+  "imageAlt": "Dragons flying over dark mountains under a starry sky",
   "spots": {
     "1": {
       "name": "The Dragon's Garden",
       "hint": "Look for the red door with a golden knocker.",
       "collectedText": "You found the magical garden! 🎭",
-      "image": "images/4-ember-arch.svg",
-      "imageAlt": "Lush green garden with stone statues",
+      "image": "images/1-garden.svg",
+      "imageAlt": "Vine-covered garden wall with a red arched door and a golden knocker",
       "location": "Central Park, North Gate"
     },
     "2": {
       "name": "The Crystal Tower",
       "hint": "Follow the blue mosaic path east.",
       "collectedText": "The tower shimmers with enchantment! ✨",
-      "image": "images/5-moonscale-steps.svg",
+      "image": "images/2-tower.svg",
       "imageAlt": "Tall tower with sparkling crystal panels",
       "location": "Market Square"
     },
@@ -25,7 +25,7 @@
       "name": "The Whispering Well",
       "hint": "Listen carefully by the stone well.",
       "collectedText": "The well echoes with ancient magic! 🌊",
-      "image": "images/6-sapphire-basin.svg",
+      "image": "images/3-well.svg",
       "imageAlt": "Old stone well with glowing water",
       "location": "Forest Edge"
     },
@@ -33,23 +33,23 @@
       "name": "The Ember Arch",
       "hint": "Search for warm-colored stones near the old lane.",
       "collectedText": "The arch blazes with dragon fire!",
-      "image": "images/7-lantern-roost.svg",
-      "imageAlt": "A glowing stone arch lit by ember-colored lanterns",
+      "image": "images/4-ember-arch.svg",
+      "imageAlt": "A glowing stone arch lit by warm ember lights",
       "location": "Old Town Passage"
     },
     "5": {
       "name": "The Moonscale Steps",
       "hint": "Count the silver tiles leading up the hill.",
       "collectedText": "Moonlight dances across the dragon scales!",
-      "image": "images/8-golden-perch.svg",
-      "imageAlt": "Shimmering tower steps with silver-blue reflections",
+      "image": "images/5-moonscale-steps.svg",
+      "imageAlt": "Silver-blue stone steps climbing a hillside beneath a bright moon",
       "location": "Hilltop Walk"
     },
     "6": {
       "name": "The Sapphire Basin",
       "hint": "Find the quiet pool where the air feels cooler.",
       "collectedText": "The basin ripples with deep magic!",
-      "image": "images/9-misty-hollow.svg",
+      "image": "images/6-sapphire-basin.svg",
       "imageAlt": "A blue stone basin filled with softly glowing water",
       "location": "Riverside Court"
     },
@@ -57,7 +57,7 @@
       "name": "The Lantern Roost",
       "hint": "Look above for hanging lights near the market roofs.",
       "collectedText": "A dragon's lookout glows overhead!",
-      "image": "images/10-ruby-gate.svg",
+      "image": "images/7-lantern-roost.svg",
       "imageAlt": "A cozy rooftop roost decorated with lanterns and greenery",
       "location": "East Market"
     },
@@ -65,23 +65,23 @@
       "name": "The Golden Perch",
       "hint": "Seek the place where birds and dragons might both rest.",
       "collectedText": "You found a perch fit for treasure keepers!",
-      "image": "images/11-starglass-spire.svg",
-      "imageAlt": "A tall golden perch beside a sparkling tower ledge",
+      "image": "images/8-golden-perch.svg",
+      "imageAlt": "A tall winged golden perch glowing under a starry sky",
       "location": "Clocktower Square"
     },
     "9": {
       "name": "The Misty Hollow",
       "hint": "Follow the path where the trees hide the sunlight.",
       "collectedText": "The hollow swirls with secret dragon whispers!",
-      "image": "images/12-echo-pool.svg",
-      "imageAlt": "A shaded hollow with mist drifting around old stones",
+      "image": "images/9-misty-hollow.svg",
+      "imageAlt": "A shaded wooded hollow with pale mist drifting beneath leaning trees",
       "location": "Birch Grove"
     },
     "10": {
       "name": "The Ruby Gate",
       "hint": "Find the entrance marked by deep red glass.",
       "collectedText": "The ruby gate opens to hidden wonders!",
-      "image": "images/13-fernfire-nest.svg",
+      "image": "images/10-ruby-gate.svg",
       "imageAlt": "A red jewel-toned gate framed by vines and carved stone",
       "location": "South Courtyard"
     },
@@ -89,7 +89,7 @@
       "name": "The Starglass Spire",
       "hint": "Look for the tallest point where the sky feels close.",
       "collectedText": "The spire shines with captured starlight!",
-      "image": "images/2-tower.svg",
+      "image": "images/11-starglass-spire.svg",
       "imageAlt": "A crystalline spire catching starlight against the sky",
       "location": "North Rise"
     },
@@ -97,7 +97,7 @@
       "name": "The Echo Pool",
       "hint": "Pause where every footstep seems to answer back.",
       "collectedText": "The pool remembers every magical secret!",
-      "image": "images/3-well.svg",
+      "image": "images/12-echo-pool.svg",
       "imageAlt": "A reflective pool surrounded by ancient carved stones",
       "location": "Whisper Court"
     },
@@ -105,7 +105,7 @@
       "name": "The Fernfire Nest",
       "hint": "Search the greenest corner where sparks seem impossible.",
       "collectedText": "A dragon nest glows beneath the leaves!",
-      "image": "images/1-garden.svg",
+      "image": "images/13-fernfire-nest.svg",
       "imageAlt": "A hidden nest among bright ferns with magical embers",
       "location": "Garden Maze"
     }

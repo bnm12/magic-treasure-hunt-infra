@@ -34,7 +34,7 @@ A hunt file contains year metadata and a `spots` object keyed by numeric spot ID
       "hint": "Look for the red door with a golden knocker.",
       "collectedText": "You found the magical garden!",
       "image": "images/1-garden.svg",
-      "imageAlt": "Lush green garden with stone statues",
+      "imageAlt": "Vine-covered garden wall with a red arched door and a golden knocker",
       "location": "Central Park, North Gate"
     }
   }
@@ -63,7 +63,7 @@ A hunt file contains year metadata and a `spots` object keyed by numeric spot ID
 The hunt catalog in `website/src/utils/huntCatalog.ts` validates every hunt independently. A broken hunt file is rejected with diagnostics in `/management/` without hiding other valid hunts.
 
 - `year` must match the folder name. For example, `2027/hunt.json` must have `"year": 2027`.
-- Spot keys must be unique positive numeric strings such as `"1"` and `"2"`. Keep spot IDs within `"1"` to `"64"` because wand records store 64 spots per year.
+- Spot keys must be unique canonical integer strings from `"1"` to `"64"` (no leading zeros like `"01"`, and nothing above `"64"`), because wand records store 64 spots per year.
 - All required text and image fields must be non-empty strings.
 - Image paths must not contain spaces or control characters. Use `.svg`, `.jpg`, or `.png` files and keep file sizes small. Wide images around 800 by 600 px work well for banners, and images around 400 by 300 px work well for spots.
 
