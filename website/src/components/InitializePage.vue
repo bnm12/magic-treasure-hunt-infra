@@ -65,7 +65,7 @@
 
       <div v-if="lastInitialized" class="success-message">
         <span class="sparkle">✨</span>
-        {{ t('init_page.success', { name: lastInitialized }) }}
+        {{ t(keptProgress ? 'init_page.kept' : 'init_page.success', { name: lastInitialized }) }}
       </div>
     </div>
 
@@ -93,6 +93,7 @@ const { t } = useI18n();
 const wandName = ref("");
 const error = ref("");
 const lastInitialized = ref("");
+const keptProgress = ref(false);
 const history = ref<string[]>([]);
 const nameInput = ref<HTMLInputElement | null>(null);
 const showNfcConsent = ref(false);
@@ -140,7 +141,10 @@ async function handleInitWand() {
   }
 
   try {
-    await initializeWand(name, creationYear.value);
+    ({ keptProgress: keptProgress.value } = await initializeWand(
+      name,
+      creationYear.value,
+    ));
     lastInitialized.value = name;
     history.value.unshift(name);
     if (history.value.length > 5) {

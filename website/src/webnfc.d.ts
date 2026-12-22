@@ -38,7 +38,10 @@ interface NDEFReader extends EventTarget {
   onreading: ((this: NDEFReader, ev: NDEFReadingEvent) => unknown) | null;
   onreadingerror: ((this: NDEFReader, ev: Event) => unknown) | null;
   scan(options?: NDEFScanOptions): Promise<void>;
-  write(message: string | NDEFMessageInit): Promise<void>;
+  write(
+    message: string | NDEFMessageInit,
+    options?: { overwrite?: boolean; signal?: AbortSignal },
+  ): Promise<void>;
 }
 
 declare const NDEFReader: {

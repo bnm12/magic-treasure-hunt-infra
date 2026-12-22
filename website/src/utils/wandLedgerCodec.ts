@@ -71,6 +71,14 @@ export type WandWriteOperation =
       spotId: number;
     };
 
+/** What an organiser wants a wand to say. */
+export interface WandContents {
+  ownerName: string;
+  creationYear: number;
+  /** The wand's complete progress. Omit to leave hunt records untouched. */
+  hunts?: Record<number, number[]>;
+}
+
 export interface WandWriteOptions {
   capacityBytes?: number;
 }
@@ -660,27 +668,74 @@ export function buildWandWritePlan(
   };
 }
 
-export function buildInitializationWritePlan(
-  record1: NormalizedNfcRecord,
-  ownerName: string,
-  creationYear: number,
-  options: WandWriteOptions = {},
-): WandWritePlan {
+/** True when the wand holds nothing, or only an empty message. */
+export function isBlankWand(records: readonly NormalizedNfcRecord[]): boolean {
+  return records.every((record) => record.recordType === "empty");
+}
+
+/** True when the wand has metadata or progress worth keeping. */
+export function isUsedWand(records: readonly NormalizedNfcRecord[]): boolean {
+  return records.slice(1).some((record) => logicalOwnedType(record) !== null);
+}
+
+function encodeCheckedMetadata(contents: WandContents): Uint8Array {
+  const { creationYear, ownerName } = contents;
   if (!Number.isInteger(creationYear) || creationYear < 0 || creationYear > 0xffff) {
     throw new WandCodecError(
       "invalid-metadata-year",
       "Metadata creation year must be an unsigned 16-bit integer.",
     );
   }
+  return encodeMetadata(ownerName, creationYear);
+}
 
-  const records: NormalizedNfcRecord[] = [
-    copyRecord(record1),
-    {
-      recordType: METADATA_RECORD_TYPE,
-      data: encodeMetadata(ownerName, creationYear),
-    },
-  ];
+export function buildInitializationWritePlan(
+  record1: NormalizedNfcRecord,
+  ownerName: string,
+  creationYear: number,
+  options: WandWriteOptions = {},
+): WandWritePlan {
+  return buildContentsWritePlan(
+    [record1],
+    { ownerName, creationYear },
+    options,
+  );
+}
 
+/**
+ * Replaces the metadata, and the progress when `contents.hunts` is given.
+ * Record 1 and unrelated records are kept.
+ */
+export function buildContentsWritePlan(
+  inputRecords: readonly NormalizedNfcRecord[],
+  contents: WandContents,
+  options: WandWriteOptions = {},
+): WandWritePlan {
+  const metadata: NormalizedNfcRecord = {
+    recordType: METADATA_RECORD_TYPE,
+    data: encodeCheckedMetadata(contents),
+  };
+  const [record1, ...others] = inputRecords.map(copyRecord);
+  if (!record1) throw new Error("A wand needs a Record 1.");
+
+  const kept = others.filter((record) => {
+    const kind = logicalOwnedType(record)?.kind;
+    return !(kind === "metadata" || (kind === "hunt" && contents.hunts));
+  });
+  const hunts = Object.entries(contents.hunts ?? {})
+    .filter(([, spotIds]) => spotIds.length > 0)
+    .map(([key, spotIds]) => {
+      const year = Number(key);
+      requireRecordYear(year);
+      let mask = 0n;
+      for (const spotId of spotIds) {
+        requireSpotId(spotId);
+        mask |= 1n << BigInt(spotId - 1);
+      }
+      return { recordType: huntRecordType(year), data: maskToBytes(mask) };
+    });
+
+  const records = [record1, metadata, ...kept, ...hunts];
   return {
     records,
     diagnostics: [],

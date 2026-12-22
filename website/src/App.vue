@@ -83,12 +83,7 @@
         >
           <ToyboxPanel
             :is-writing="isWriting"
-            :initialize-wand="initializeWand"
-            :unlock-test-spot="unlockTestSpot"
             :show-install-action="canInstallPwa"
-            :active-hunt-year="uiYears[0] ?? 0"
-            :available-years="uiYears"
-            :available-spot-ids-by-year="availableSpotIdsByYear"
             @write="handleToyboxWrite"
             @install="promptInstall"
           />
@@ -142,8 +137,6 @@ const {
   nfcSupported,
   beginScanning,
   writeRecord1,
-  initializeWand,
-  unlockTestSpot,
 } = useNfc();
 
 const { canInstall: canInstallPwa, promptInstall } = usePwa();
@@ -151,13 +144,12 @@ const { canInstall: canInstallPwa, promptInstall } = usePwa();
 const showNfcConsent = ref(false);
 
 // Routing
-const { currentPage } = useRouter();
+const { currentPage } = useRouter(["hunt", "archive", "toybox"]);
 
 // Hunt data
 const {
   hunts,
   uiYears,
-  availableSpotIdsByYear,
   isLoading,
   diagnostics,
   error: catalogError,

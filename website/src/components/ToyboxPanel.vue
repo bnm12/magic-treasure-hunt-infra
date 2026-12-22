@@ -109,133 +109,6 @@
         </button>
       </div>
     </div>
-
-    <div class="toybox-divider" aria-hidden="true">
-      <span class="toybox-divider-core"></span>
-    </div>
-
-    <div class="admin-shell">
-      <div class="admin-header">
-        <p class="admin-kicker">{{ t('toybox.admin_kicker') }}</p>
-        <h3>{{ t('toybox.admin_title') }}</h3>
-        <p class="note">{{ t('toybox.admin_note') }}</p>
-      </div>
-
-      <div class="toybox-section glass-card">
-        <h4>
-          <span class="section-icon" aria-hidden="true">&#10022;</span>
-          {{ t('toybox.init_title') }}
-        </h4>
-        <p class="note">{{ t('toybox.init_note') }}</p>
-
-        <div class="form-group">
-          <label for="wand-name">{{ t('toybox.init_owner_label') }}</label>
-          <input
-            v-model="wandName"
-            id="wand-name"
-            class="nfc-input"
-            type="text"
-            :placeholder="t('toybox.init_owner_placeholder')"
-            maxlength="127"
-          />
-          <small>{{ t('toybox.init_owner_counter', { count: wandName.length }) }}</small>
-        </div>
-
-        <div class="form-group">
-          <label for="wand-creation-year">{{ t('toybox.init_year_label') }}</label>
-          <select
-            :value="wandCreationYear"
-            @change="wandCreationYearOverride = +($event.target as HTMLSelectElement).value"
-            id="wand-creation-year"
-            class="nfc-input"
-          >
-            <option v-for="year in availableYears" :key="year" :value="year">
-              {{ year }}
-            </option>
-          </select>
-        </div>
-
-        <p v-if="wandInitError" class="validation-error" role="alert">
-          {{ wandInitError }}
-        </p>
-
-        <div class="nfc-controls">
-          <button
-            :disabled="
-              isWriting || wandName.length === 0 || wandCreationYear === 0
-            "
-            @click="handleInitWand"
-            type="button"
-            class="counter"
-          >
-            {{
-              isWriting
-                ? t('toybox.init_btn_busy')
-                : t('toybox.init_btn')
-            }}
-          </button>
-        </div>
-      </div>
-
-      <div class="toybox-section glass-card">
-        <h4>
-          <span class="section-icon" aria-hidden="true">&#10038;</span>
-          {{ t('toybox.unlock_title') }}
-        </h4>
-        <p class="note">{{ t('toybox.unlock_note') }}</p>
-
-        <div class="form-group">
-          <label for="debug-year">{{ t('toybox.unlock_year_label') }}</label>
-          <select
-            :value="debugYear"
-            @change="debugYearOverride = +($event.target as HTMLSelectElement).value"
-            id="debug-year"
-            class="nfc-input"
-          >
-            <option v-for="year in availableYears" :key="year" :value="year">
-              {{ year }}
-            </option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="debug-spot">{{ t('toybox.unlock_spot_label') }}</label>
-          <select
-            :value="debugSpotId"
-            @change="debugSpotIdOverride = +($event.target as HTMLSelectElement).value"
-            id="debug-spot"
-            class="nfc-input"
-          >
-            <option
-              v-for="spotId in availableSpotIds"
-              :key="spotId"
-              :value="spotId"
-            >
-              {{ t('toybox.unlock_spot_option', { id: spotId }) }}
-            </option>
-          </select>
-        </div>
-
-        <p v-if="debugUnlockError" class="validation-error" role="alert">
-          {{ debugUnlockError }}
-        </p>
-
-        <div class="nfc-controls">
-          <button
-            :disabled="isWriting || debugYear === 0 || debugSpotId === 0"
-            @click="handleUnlockSpot"
-            type="button"
-            class="counter"
-          >
-            {{
-              isWriting
-                ? t('toybox.unlock_btn_busy')
-                : t('toybox.unlock_btn', { id: debugSpotId || '' })
-            }}
-          </button>
-        </div>
-      </div>
-    </div>
   </section>
 </template>
 
@@ -255,14 +128,9 @@ import {
 const { t } = useI18n();
 const { setLocale, currentLocale, supportedLocales } = useLocale();
 
-const props = defineProps<{
+defineProps<{
   isWriting: boolean;
-  initializeWand: (name: string, year: number) => Promise<void>;
-  unlockTestSpot: (year: number, spotId: number) => Promise<void>;
   showInstallAction: boolean;
-  activeHuntYear: number;
-  availableYears: number[];
-  availableSpotIdsByYear: Record<number, number[]>;
 }>();
 
 const emit = defineEmits<{
@@ -270,104 +138,21 @@ const emit = defineEmits<{
   install: [];
 }>();
 
-const wandName = ref("");
-const wandInitError = ref("");
 const toyboxActions = TOYBOX_ACTIONS;
 const toyAction = ref<ToyRecordAction>("url");
 const toyFields = ref<Record<string, string>>(
   createEmptyToyRecordFields("url"),
 );
 const validationError = ref("");
-const debugUnlockError = ref("");
 
 const selectedActionDefinition = computed(() =>
   toyboxActions.find((action) => action.id === toyAction.value),
 );
 
-// The year the user has explicitly selected for wand initialization (0 = no explicit choice)
-const wandCreationYearOverride = ref<number>(0);
-
-// Effective wand creation year: user's choice if valid, else prefer activeHuntYear, else first available
-const wandCreationYear = computed<number>(() => {
-  if (
-    wandCreationYearOverride.value > 0 &&
-    props.availableYears.includes(wandCreationYearOverride.value)
-  ) {
-    return wandCreationYearOverride.value;
-  }
-  if (
-    props.activeHuntYear > 0 &&
-    props.availableYears.includes(props.activeHuntYear)
-  ) {
-    return props.activeHuntYear;
-  }
-  return props.availableYears[0] ?? 0;
-});
-
-// The year the user has explicitly selected for debug unlock (0 = no explicit choice)
-const debugYearOverride = ref<number>(0);
-
-// Effective debug year: user's choice if valid, else first available
-const debugYear = computed<number>(() => {
-  if (
-    debugYearOverride.value > 0 &&
-    props.availableYears.includes(debugYearOverride.value)
-  ) {
-    return debugYearOverride.value;
-  }
-  return props.availableYears[0] ?? 0;
-});
-
-// All spot IDs available for the currently selected debug year
-const availableSpotIds = computed<number[]>(
-  () => props.availableSpotIdsByYear[debugYear.value] ?? [],
-);
-
-// The spot ID the user has explicitly selected for debug unlock (0 = no explicit choice)
-const debugSpotIdOverride = ref<number>(0);
-
-// Effective debug spot ID: user's choice if valid, else first available
-const debugSpotId = computed<number>(() => {
-  if (
-    debugSpotIdOverride.value > 0 &&
-    availableSpotIds.value.includes(debugSpotIdOverride.value)
-  ) {
-    return debugSpotIdOverride.value;
-  }
-  return availableSpotIds.value[0] ?? 0;
-});
-
 watch(toyAction, (action) => {
   toyFields.value = createEmptyToyRecordFields(action);
   validationError.value = "";
 });
-
-async function handleInitWand() {
-  wandInitError.value = "";
-  const name = wandName.value.trim();
-
-  if (!name) {
-    wandInitError.value = t("toybox.init_error_name_required");
-    return;
-  }
-
-  if (name.length > 127) {
-    wandInitError.value = t("toybox.init_error_name_too_long");
-    return;
-  }
-
-  if (wandCreationYear.value === 0) {
-    wandInitError.value = t("toybox.init_error_year_required");
-    return;
-  }
-
-  try {
-    await props.initializeWand(name, wandCreationYear.value);
-    wandName.value = "";
-  } catch (error) {
-    wandInitError.value = `Error: ${(error as Error).message}`;
-  }
-}
 
 function handleWrite() {
   validationError.value = "";
@@ -385,21 +170,6 @@ function handleWrite() {
 
   emit("write", request);
 }
-
-async function handleUnlockSpot() {
-  debugUnlockError.value = "";
-
-  if (debugYear.value === 0 || debugSpotId.value === 0) {
-    debugUnlockError.value = t("toybox.unlock_error_select");
-    return;
-  }
-
-  try {
-    await props.unlockTestSpot(debugYear.value, debugSpotId.value);
-  } catch (error) {
-    debugUnlockError.value = `Error: ${(error as Error).message}`;
-  }
-}
 </script>
 
 <style scoped>
@@ -415,15 +185,6 @@ async function handleUnlockSpot() {
 .toybox-section h3 {
   margin: 0 0 0.5rem;
   font-size: 1rem;
-  color: var(--text-h);
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.toybox-section h4 {
-  margin: 0 0 0.5rem;
-  font-size: 0.95rem;
   color: var(--text-h);
   display: flex;
   align-items: center;
@@ -552,49 +313,6 @@ async function handleUnlockSpot() {
   box-shadow:
     0 0 14px rgba(244, 217, 122, 0.45),
     0 0 28px rgba(212, 168, 67, 0.2);
-}
-
-.admin-shell {
-  display: grid;
-  gap: 1rem;
-  margin-top: 0.35rem;
-}
-
-.admin-header {
-  position: relative;
-  padding: 0.95rem 1rem;
-  border: 1px solid rgba(212, 168, 67, 0.24);
-  border-radius: 14px;
-  background:
-    linear-gradient(135deg, rgba(212, 168, 67, 0.1), rgba(212, 168, 67, 0.03)),
-    rgba(16, 16, 36, 0.78);
-  box-shadow:
-    inset 0 0 0 1px rgba(240, 208, 120, 0.05),
-    0 8px 24px rgba(0, 0, 0, 0.18);
-}
-
-.admin-shell .toybox-section {
-  margin-top: 0;
-}
-
-.admin-kicker {
-  margin-bottom: 0.25rem;
-  color: var(--accent);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.admin-header h3 {
-  margin: 0 0 0.35rem;
-  color: var(--text-h);
-}
-
-.admin-header .note {
-  margin-bottom: 0;
-  color: var(--text);
-  opacity: 0.92;
 }
 
 /* Rules moved from style.css — only used in this component */

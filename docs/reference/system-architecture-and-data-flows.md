@@ -26,8 +26,8 @@ flowchart LR
 
 Both entry points live in `website/` and share one Vite build.
 
-- **Main website.** Built from `website/index.html` and `App.vue` with **Hunt**, **Archive**, and **Toybox** tabs. It reads wand records over Web NFC, renders progress from static hunt assets, and writes Record 1 in **Toybox**. [ADR 0003](../adr/0003-website-management-write-surfaces.md) sets the target boundary of Record 1 writes only on the main website. Today, **Toybox** still includes temporary **Admin Tools** for **Initialize Wand** and **Unlock Test Treasure**, which are planned to move to management.
-- **Management app.** Built from `website/management/index.html` and `ManagementApp.vue` with **Wand Workshop** for wand initialisation and **Spot Configurator** for spot box setup. It has no password.
+- **Main website.** Built from `website/index.html` and `App.vue` with **Hunt**, **Archive**, and **Toybox** tabs. It reads wand records over Web NFC, renders progress from static hunt assets, and writes Record 1 in **Toybox**. It never writes hunt state; see [ADR 0003](../adr/0003-website-management-write-surfaces.md).
+- **Management app.** Built from `website/management/index.html` and `ManagementApp.vue` with **Wand Workshop** for wand initialisation, **Repair Wand** for correcting, rebuilding, or erasing a wand, and **Spot Configurator** for spot box setup. It has no password.
 
 ### Hunt catalog
 
@@ -102,7 +102,7 @@ sequenceDiagram
 ## Management flow
 
 1. Open `/management/` in Chrome.
-2. Use **Wand Workshop** on Android Chrome to initialise blank wands with Record 1 and `x-hunt:meta`.
+2. Use **Wand Workshop** on Android Chrome to initialise wands with Record 1 and `x-hunt:meta`, and **Repair Wand** to correct them.
 3. Use **Spot Configurator** over USB on desktop Chrome or Edge, or over Bluetooth on Android Chrome or desktop Chrome or Edge, to set each spot box's hunt year and spot ID.
 4. Tap an initialised wand on each box and check both the `SUCCESS` log line and the scanned result on the main website.
 
@@ -115,5 +115,5 @@ Today's service workers, `website/public/sw.js` and `website/public/management-s
 ## Failure and safety behavior
 
 - Spot boxes and website writes enforce the validation, capacity, preservation, and verification rules in [wand-nfc-data-contract.md](wand-nfc-data-contract.md).
-- Unconfigured spot boxes default to spot 3 and year 2026 in `HuntShared.h`, so every box must be configured before use.
+- An unconfigured spot box never writes to a wand. It logs `NOT CONFIGURED` until both a hunt year and a spot ID are set.
 - Unsupported browsers display a Web NFC compatibility message.

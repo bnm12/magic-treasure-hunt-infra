@@ -42,17 +42,14 @@ Accepted constraints:
 
 ## What exists today
 
-- **Main website.** Served at `/` with **Hunt**, **Archive**, and **Toybox** tabs. It reads wands on Android Chrome over Web NFC, renders progress and hints from static hunt files, switches between Danish and English with English as fallback, installs as a PWA when supported, and writes Record 1 actions in **Toybox**. Temporary **Admin Tools** for **Initialize Wand** and **Unlock Test Treasure** still live in **Toybox**.
-- **Management app.** Served at `/management/` with **Wand Workshop** for initialising blank wands over Web NFC and **Spot Configurator** for configuring spot boxes over USB Web Serial or Web Bluetooth. Today, initialising a wand writes fresh records without checking for existing progress.
+- **Main website.** Served at `/` with **Hunt**, **Archive**, and **Toybox** tabs. It reads wands on Android Chrome over Web NFC, renders progress and hints from static hunt files, switches between Danish and English with English as fallback, installs as a PWA when supported, and writes Record 1 actions in **Toybox**.
+- **Management app.** Served at `/management/` with **Wand Workshop** for naming wands, **Repair Wand** for correcting, rebuilding, or erasing a wand, and **Spot Configurator** for configuring spot boxes over USB Web Serial or Web Bluetooth. Naming a used wand keeps its progress.
 - **Spot box firmware.** Runs on a LOLIN C3 Mini with a PN532 over I2C, using the portable C++ codec and `SpotWriter` interrupted-write recovery. Outcomes are logged over serial and Bluetooth only.
 - **Verification status.** Website Vitest tests and native C++ host tests cover the codec, simulated interrupted writes, hunt catalog, NFC session lifecycle, and serial/Bluetooth transports. No real phone or physical spot box test of the recent changes has been run yet.
 
 ## Planned, not built
 
 - Light and sound feedback on spot boxes.
-- Moving **Initialize Wand** and **Unlock Test Treasure** out of the public **Toybox** tab into the management app, leaving the main website writing only Record 1.
-- A **Repair wand** page in management to set the owner name and collected spots, remove wrong spots, and rebuild a lost wand.
-- Preserving existing progress when re-initialising a used wand, with erasing as a separate confirmed action.
 - Per-language hunt files using one `hunt.json` per year for spots and images, plus `da.json` and `en.json` with Danish as fallback.
 - Reliable offline website support after one online visit. Today's service workers cache only the HTML shell, manifests, and icons on install, not bundled scripts, stylesheets, or hunt assets.
 - A possible native app shim for iPhones that emulates Web NFC.

@@ -52,6 +52,11 @@ function acceptWrite(init: NDEFRecordInit): TagRecord {
   const mediaType = text(init.mediaType);
   const { recordType, data } = init;
 
+  if (recordType === "empty") {
+    if (init.id !== undefined) throw new TypeError("id is not applicable.");
+    return { recordType, data: new Uint8Array() };
+  }
+
   if (mediaType !== undefined && recordType !== "mime") {
     throw new TypeError(
       "NDEFRecordInit#mediaType is only applicable for 'mime' records.",
@@ -85,6 +90,8 @@ export function createChromiumNfc(tag: TagRecord[]) {
   const nfc = {
     tag,
     tap: () => {},
+    /** Runs before each write, for example to swap the tag. */
+    beforeWrite: () => {},
     NDEFReader: class {
       onreading: ((event: unknown) => void) | null = null;
       onreadingerror: (() => void) | null = null;
@@ -100,7 +107,14 @@ export function createChromiumNfc(tag: TagRecord[]) {
         queueMicrotask(read);
       }
 
-      async write(message: NDEFMessageInit): Promise<void> {
+      async write(
+        message: NDEFMessageInit,
+        { overwrite = true }: { overwrite?: boolean } = {},
+      ): Promise<void> {
+        nfc.beforeWrite();
+        if (!overwrite && nfc.tag.length > 0) {
+          throw new DOMException("Cannot overwrite.", "NotAllowedError");
+        }
         nfc.tag = message.records.map(acceptWrite);
       }
     },
