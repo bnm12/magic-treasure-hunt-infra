@@ -1,5 +1,6 @@
 {
   "nav": {
+    "aria_label": "Hovednavigation",
     "hunt": "Jagt",
     "archive": "Arkiv",
     "toybox": "Legetøjskasse"
@@ -167,7 +168,8 @@
     "da": "Dansk"
   },
   "year_selector": {
-    "aria_label": "Vælg jagtår"
+    "aria_label": "Vælg jagtår",
+    "completed": "Gennemført"
   },
   "init_page": {
     "eyebrow": "Masseinitialisering",
@@ -175,13 +177,13 @@
     "copy": "Initialiserer tryllestave til {year}-jagten.",
     "owner_label": "Ejernavn",
     "owner_placeholder": "f.eks. Benjamin",
-    "owner_counter": "{count}/127 tegn",
+    "owner_counter": "{count}/127 bytes",
     "year_label": "Oprettelsesår",
     "btn": "Initialiser tryllestav",
     "btn_busy": "Initialiserer...",
     "clear": "Ryd",
     "error_name_required": "Indtast venligst ejerens navn.",
-    "error_name_too_long": "Ejernavn er for langt (maks. 127 tegn).",
+    "error_name_too_long": "Ejernavnet er for langt ({count}/127 bytes). Tegn som æ, ø og å fylder mere end én byte.",
     "error_no_nfc": "Web NFC understøttes ikke på denne enhed.",
     "error_no_year": "Vælg venligst et oprettelsesår.",
     "kept": "Tryllestaven var allerede i brug. Den hedder nu {name} og har beholdt sin fremgang.",

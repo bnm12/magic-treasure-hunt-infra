@@ -444,15 +444,15 @@ const innerRunes = "\u16A0 \u16B1 \u16C7 \u16D6 \u16A2 \u16B7";
 @keyframes halo-burst {
   0% {
     opacity: 1;
-    filter: blur(18px);
+    transform: scale(1);
   }
   45% {
     opacity: 1;
-    filter: blur(24px);
+    transform: scale(1.2);
   }
   100% {
     opacity: 0;
-    filter: blur(32px);
+    transform: scale(1.4);
   }
 }
 
@@ -516,11 +516,9 @@ const innerRunes = "\u16A0 \u16B1 \u16C7 \u16D6 \u16A2 \u16B7";
   0%,
   100% {
     opacity: 0.48;
-    transform: translate(-50%, -50%) scale(1);
   }
   50% {
     opacity: 0.92;
-    transform: translate(-50%, -50%) scale(1.03);
   }
 }
 

@@ -50,7 +50,6 @@
 
 <script setup lang="ts">
 import {
-  Transition,
   nextTick,
   onBeforeUnmount,
   onMounted,
@@ -59,6 +58,10 @@ import {
   computed,
 } from "vue";
 import { useI18n } from "vue-i18n";
+import {
+  computeFittedFontSizeRem,
+  ownerNamePreset,
+} from "../composables/useOwnerName";
 
 const { t } = useI18n();
 
@@ -73,27 +76,13 @@ const props = defineProps<Props>();
 const ownerSectionRef = ref<HTMLElement | null>(null);
 const ownerNameRef = ref<HTMLElement | null>(null);
 const ownerNameTextRef = ref<HTMLElement | null>(null);
-const fittedOwnerFontSize = ref("4.5rem");
+const INITIAL_FONT_SIZE_REM = 4.5;
+const fittedOwnerFontSize = ref(`${INITIAL_FONT_SIZE_REM}rem`);
 const fittedOwnerLetterSpacing = ref("0.015em");
 
+let currentFontSizeRem = INITIAL_FONT_SIZE_REM;
+let lastObservedWidth = 0;
 let ownerResizeObserver: ResizeObserver | null = null;
-
-function ownerNamePreset(length: number) {
-  if (length <= 6) {
-    return { max: 12, min: 3.2, spacing: "0.01em" };
-  }
-  if (length <= 10) {
-    return { max: 10, min: 2.8, spacing: "0.008em" };
-  }
-  if (length <= 14) {
-    return { max: 8.5, min: 2.4, spacing: "0.004em" };
-  }
-  if (length <= 18) {
-    return { max: 7, min: 2.1, spacing: "0em" };
-  }
-
-  return { max: 5.8, min: 1.8, spacing: "-0.006em" };
-}
 
 function fitOwnerName() {
   const ownerName = ownerNameRef.value;
@@ -103,30 +92,29 @@ function fitOwnerName() {
   if (!ownerName || !ownerNameText || !name) return;
 
   const { max, min, spacing } = ownerNamePreset(name.length);
-
-  fittedOwnerLetterSpacing.value = spacing;
-  ownerName.style.setProperty("--owner-letter-spacing", spacing);
-  let low = min;
-  let high = max;
-  let best = min;
-
-  for (let i = 0; i < 16; i += 1) {
-    const mid = (low + high) / 2;
-    ownerName.style.setProperty("--owner-font-size", `${mid}rem`);
-
-    const availableWidth = ownerName.getBoundingClientRect().width;
-    const renderedWidth = ownerNameText.getBoundingClientRect().width;
-
-    if (renderedWidth <= availableWidth) {
-      best = mid;
-      low = mid;
-    } else {
-      high = mid;
-    }
+  if (fittedOwnerLetterSpacing.value !== spacing) {
+    fittedOwnerLetterSpacing.value = spacing;
+    ownerName.style.setProperty("--owner-letter-spacing", spacing);
   }
 
-  fittedOwnerFontSize.value = `${best.toFixed(2)}rem`;
-  ownerName.style.setProperty("--owner-font-size", fittedOwnerFontSize.value);
+  const availableWidth = ownerName.getBoundingClientRect().width;
+  const renderedWidth = ownerNameText.getBoundingClientRect().width;
+  if (availableWidth <= 0 || renderedWidth <= 0) return;
+
+  const nextRem = computeFittedFontSizeRem({
+    measuredSizeRem: currentFontSizeRem,
+    availableWidth,
+    renderedWidth,
+    minRem: min,
+    maxRem: max,
+  });
+
+  if (Math.abs(nextRem - currentFontSizeRem) < 0.01) return;
+
+  currentFontSizeRem = nextRem;
+  const formatted = `${nextRem.toFixed(2)}rem`;
+  fittedOwnerFontSize.value = formatted;
+  ownerName.style.setProperty("--owner-font-size", formatted);
 }
 
 const ownerNameStyle = computed(() => ({
@@ -143,27 +131,38 @@ watch(
   { immediate: true },
 );
 
+function handleWindowResize() {
+  const width = Math.round(ownerSectionRef.value?.clientWidth ?? 0);
+  if (width <= 0 || width === lastObservedWidth) return;
+  lastObservedWidth = width;
+  fitOwnerName();
+}
+
 onMounted(async () => {
   if ("fonts" in document) {
     await document.fonts.ready;
   }
 
   await nextTick();
+  lastObservedWidth = Math.round(ownerSectionRef.value?.clientWidth ?? 0);
   fitOwnerName();
 
   if (typeof ResizeObserver !== "undefined" && ownerSectionRef.value) {
-    ownerResizeObserver = new ResizeObserver(() => {
+    ownerResizeObserver = new ResizeObserver((entries) => {
+      const width = Math.round(entries[0]?.contentRect.width ?? 0);
+      if (width <= 0 || width === lastObservedWidth) return;
+      lastObservedWidth = width;
       fitOwnerName();
     });
     ownerResizeObserver.observe(ownerSectionRef.value);
   } else {
-    window.addEventListener("resize", fitOwnerName);
+    window.addEventListener("resize", handleWindowResize);
   }
 });
 
 onBeforeUnmount(() => {
   ownerResizeObserver?.disconnect();
-  window.removeEventListener("resize", fitOwnerName);
+  window.removeEventListener("resize", handleWindowResize);
 });
 </script>
 

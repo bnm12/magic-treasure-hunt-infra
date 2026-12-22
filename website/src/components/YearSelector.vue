@@ -15,7 +15,7 @@
         <span
           v-if="isComplete(year)"
           class="complete-badge"
-          aria-label="Completed"
+          :aria-label="t('year_selector.completed')"
           >&#10003;</span
         >
       </span>

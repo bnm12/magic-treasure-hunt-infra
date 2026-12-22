@@ -37,7 +37,7 @@ The hunt catalog describes static hunt content only. Wand data remains the sourc
 
 ### Shared NFC session
 
-Each entry point, `main.ts` and `management.ts`, creates one shared NFC store with `createNfcStore()` and provides it under `NFC_STORE_KEY`. Pages consume that store through `useNfc.ts` instead of creating independent NFC readers.
+Each entry point, `main.ts` and `management.ts`, creates one shared NFC store with `createNfcStore()` and provides it under `NFC_STORE_KEY`. Pages consume that store through `useNfc.ts` instead of creating independent NFC readers. `App.vue` and `ManagementApp.vue` each show one NFC banner, status toast, and permission dialog for all their pages.
 
 - `website/src/composables/nfcSession.ts` owns Web NFC scan and write lifecycles, cancellation, and normalized failure reasons.
 - `website/src/utils/wandLedgerCodec.ts` owns record normalization, decoding, diagnostics, and write planning.

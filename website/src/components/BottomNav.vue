@@ -1,5 +1,5 @@
 <template>
-  <nav class="bottom-nav" role="tablist" aria-label="Main navigation">
+  <nav class="bottom-nav" role="tablist" :aria-label="t('nav.aria_label')">
     <button
       v-for="tab in tabs"
       :key="tab.id"
@@ -21,6 +21,9 @@
 
 <script setup lang="ts">
 import type { Component } from "vue";
+import { useI18n } from "vue-i18n";
+
+const { t } = useI18n();
 
 export interface NavTab {
   id: string;
