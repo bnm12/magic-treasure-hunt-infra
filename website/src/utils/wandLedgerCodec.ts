@@ -231,22 +231,30 @@ export function normalizeNdefRecordInit(
   };
 }
 
+function toInitData(record: NormalizedNfcRecord): NDEFRecordInit["data"] {
+  if (record.records) {
+    return { records: record.records.map(toNdefRecordInit) };
+  }
+  // Web NFC accepts only strings for URL records. Refuse undecodable bytes
+  // instead of writing a changed URL back to the wand.
+  if (record.recordType === "url" || record.recordType === "absolute-url") {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      record.data,
+    );
+  }
+  return record.data.slice().buffer;
+}
+
 export function toNdefRecordInit(
   record: NormalizedNfcRecord,
 ): NDEFRecordInit {
-  const data = record.records
-    ? {
-        records: record.records.map(toNdefRecordInit),
-      }
-    : record.data.slice().buffer;
-
   return {
     recordType: record.recordType,
     ...(record.mediaType === undefined ? {} : { mediaType: record.mediaType }),
     ...(record.id === undefined ? {} : { id: record.id }),
     ...(record.encoding === undefined ? {} : { encoding: record.encoding }),
     ...(record.lang === undefined ? {} : { lang: record.lang }),
-    data,
+    data: toInitData(record),
   };
 }
 

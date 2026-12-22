@@ -4,11 +4,11 @@ interface NDEFMessage {
 
 interface NDEFRecord {
   recordType: string;
-  mediaType?: string;
-  id?: string;
-  encoding?: string;
-  lang?: string;
-  data?: DataView;
+  mediaType?: string | null;
+  id?: string | null;
+  encoding?: string | null;
+  lang?: string | null;
+  data?: DataView | null;
   toRecords?: () => NDEFRecord[] | null;
 }
 

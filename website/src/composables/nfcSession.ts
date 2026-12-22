@@ -34,7 +34,6 @@ export type NfcResult<T> =
 export interface NfcScanHandlers {
   onReading(records: NfcRecord[]): void;
   onError(reason: NfcFailureReason, error?: Error): void;
-  timeoutMs?: number;
 }
 
 export interface NfcAdapter {
@@ -51,7 +50,9 @@ export interface NfcSession {
   readonly state: Readonly<Ref<NfcLifecycleState>>;
   readonly supported: ComputedRef<boolean>;
   isSupported(): boolean;
+  /** Keeps listening across readings and read errors until cancelled. */
   startScan(handlers: NfcScanHandlers): Promise<NfcResult<void>>;
+  /** Stops after the first reading, read error, or timeout. */
   readOnce(timeoutMs?: number): Promise<NfcResult<NfcRecord[]>>;
   write(message: NDEFMessageInit): Promise<NfcResult<void>>;
   cancel(): void;
@@ -126,20 +127,29 @@ function failureReasonFor(error: unknown, operation: "read" | "write"): NfcFailu
   }
 }
 
-function cloneRecordData(data: DataView | undefined): ArrayBuffer | undefined {
+function cloneRecordData(data: DataView | null | undefined): ArrayBuffer | undefined {
   if (!data) return undefined;
   return new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice()
     .buffer;
 }
 
+// Browsers report absent fields as null, or "" for a missing id. Writing those
+// back would throw or store the literal text "null" on the wand.
+function presentText(value: string | null | undefined): string | undefined {
+  return value || undefined;
+}
+
 function toTransportRecord(record: NDEFRecord): NfcRecord {
-  const nested = record.toRecords?.();
+  // toRecords() throws for most record types. Only smart posters must be written
+  // back as nested records; every other type round-trips as raw bytes.
+  const nested =
+    record.recordType === "smart-poster" ? record.toRecords?.() : undefined;
   return {
     recordType: record.recordType,
-    mediaType: record.mediaType,
-    id: record.id,
-    encoding: record.encoding,
-    lang: record.lang,
+    mediaType: presentText(record.mediaType),
+    id: presentText(record.id),
+    encoding: presentText(record.encoding),
+    lang: presentText(record.lang),
     data: cloneRecordData(record.data),
     ...(nested ? { records: nested.map(toTransportRecord) } : {}),
   };
@@ -209,7 +219,10 @@ export function createNfcSession(
     state.value = adapter.isSupported() ? "idle" : "unsupported";
   }
 
-  function startScan(handlers: NfcScanHandlers): Promise<NfcResult<void>> {
+  function runScan(
+    handlers: NfcScanHandlers,
+    once?: { timeoutMs: number },
+  ): Promise<NfcResult<void>> {
     if (disposed) {
       return Promise.resolve({
         ok: false,
@@ -226,19 +239,16 @@ export function createNfcSession(
     }
 
     const controller = new AbortController();
-    const timeoutMs = handlers.timeoutMs ?? 30_000;
     let finished = false;
     let result: NfcResult<void> | undefined;
-    const timeout = setTimeout(() => {
-      if (finished) return;
-      const error = new NfcSessionError("timeout");
-      handlers.onError("timeout", error);
-      complete({
-        ok: false,
-        reason: "timeout",
-        error,
-      });
-    }, timeoutMs);
+    const timeout = once
+      ? setTimeout(() => {
+          if (finished) return;
+          const error = new NfcSessionError("timeout");
+          handlers.onError("timeout", error);
+          complete({ ok: false, reason: "timeout", error });
+        }, once.timeoutMs)
+      : undefined;
 
     function finish() {
       if (finished) return;
@@ -272,14 +282,14 @@ export function createNfcSession(
         signal: controller.signal,
         onReading: (records) => {
           if (finished) return;
-          complete({ ok: true, value: undefined });
+          if (once) complete({ ok: true, value: undefined });
           handlers.onReading(records);
         },
         onReadingError: () => {
           if (finished) return;
           const error = new NfcSessionError("read-failed");
           handlers.onError("read-failed", error);
-          complete({ ok: false, reason: "read-failed", error });
+          if (once) complete({ ok: false, reason: "read-failed", error });
         },
       })
       .then(
@@ -296,6 +306,10 @@ export function createNfcSession(
       );
   }
 
+  function startScan(handlers: NfcScanHandlers): Promise<NfcResult<void>> {
+    return runScan(handlers);
+  }
+
   async function readOnce(timeoutMs = 15_000): Promise<NfcResult<NfcRecord[]>> {
     return await new Promise<NfcResult<NfcRecord[]>>((resolve) => {
       let settled = false;
@@ -306,11 +320,13 @@ export function createNfcSession(
         resolve(result);
       };
 
-      void startScan({
-        timeoutMs,
-        onReading: (records) => settle({ ok: true, value: records }),
-        onError: (reason, error) => settle({ ok: false, reason, error }),
-      }).then((result) => {
+      void runScan(
+        {
+          onReading: (records) => settle({ ok: true, value: records }),
+          onError: (reason, error) => settle({ ok: false, reason, error }),
+        },
+        { timeoutMs },
+      ).then((result) => {
         if (!result.ok) {
           settle(result);
         }

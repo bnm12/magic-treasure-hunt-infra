@@ -78,11 +78,16 @@ export function createNfcStore(session: NfcSession = createNfcSession()): NfcSto
   const wandMetadata = ref<WandMetadata | null>(null);
   const wandDiagnostics = ref<WandDiagnostic[]>([]);
 
+  // The wand is usually still at the phone when scanning resumes after a write.
+  // Skip one "detected" message so it does not hide the write's outcome.
+  let keepWriteOutcome = false;
+
   function updateReadState(records: NfcRecord[]) {
     const normalized = normalizeNfcRecords(records);
     applyDecodedState(normalized, decodeWandRecords(normalized));
     nfcCompatMessage.value = "";
-    status.value = t("nfc.detected");
+    if (!keepWriteOutcome) status.value = t("nfc.detected");
+    keepWriteOutcome = false;
   }
 
   function applyDecodedState(
@@ -141,6 +146,8 @@ export function createNfcStore(session: NfcSession = createNfcSession()): NfcSto
   }
 
   async function beginScanning(): Promise<ScanResult> {
+    if (isScanning.value) return "ok";
+
     const result = await session.startScan({
       onReading: updateReadState,
       onError: applyFailure,
@@ -178,6 +185,9 @@ export function createNfcStore(session: NfcSession = createNfcSession()): NfcSto
     }
   }
 
+  // A write pauses scanning. Remember whether to resume if that write fails.
+  let resumeAfterFailure = false;
+
   function shouldAbortWrite(): boolean {
     if (!nfcSupported()) {
       nfcCompatMessage.value = t("nfc.unavailable");
@@ -185,11 +195,13 @@ export function createNfcStore(session: NfcSession = createNfcSession()): NfcSto
     }
     if (isWriting.value) return true;
 
+    resumeAfterFailure = isScanning.value;
     session.cancel();
     return false;
   }
 
   async function keepReaderActive(): Promise<void> {
+    keepWriteOutcome = true;
     const result = await beginScanning();
     if (result === "needs-gesture") {
       nfcCompatMessage.value = t("nfc.permission_denied");
@@ -216,6 +228,7 @@ export function createNfcStore(session: NfcSession = createNfcSession()): NfcSto
       status.value = t("nfc.write_record1_failed", {
         error: errorMessage(error),
       });
+      if (resumeAfterFailure) void keepReaderActive();
     }
   }
 
@@ -246,6 +259,7 @@ export function createNfcStore(session: NfcSession = createNfcSession()): NfcSto
       void keepReaderActive();
     } catch (error: unknown) {
       status.value = t("nfc.init_failed", { error: errorMessage(error) });
+      if (resumeAfterFailure) void keepReaderActive();
       throw error;
     }
   }
@@ -269,6 +283,7 @@ export function createNfcStore(session: NfcSession = createNfcSession()): NfcSto
       void keepReaderActive();
     } catch (error: unknown) {
       status.value = t("nfc.unlock_failed", { error: errorMessage(error) });
+      if (resumeAfterFailure) void keepReaderActive();
     }
   }
 
