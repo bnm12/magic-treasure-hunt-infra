@@ -110,7 +110,9 @@ sequenceDiagram
 
 One wand can hold Record 1, `x-hunt:meta`, and multiple `x-hunt:<YYYY>` records. Readers discover hunt records by type rather than position. Vite scans four-digit year folders inside `website/public/hunts/` at build or dev-server startup, and the hunt catalog loads each year's `hunt.json` and images. See [`website/public/hunts/README.md`](../../website/public/hunts/README.md) for the content schema.
 
-Today's service workers, `website/public/sw.js` and `website/public/management-sw.js`, cache only the HTML shell, manifests, and icons on install. Reliable offline caching for bundled assets and hunt files is planned.
+One service worker, `website/public/sw.js`, serves both apps. The build step in `website/pwa/precacheManifest.mjs` gives it a list of every page, script, stylesheet, font, icon, `hunt.json`, and image a hunt refers to. One online visit to either app stores all of them, so both apps then open offline. If any file fails to download, the install fails and is retried on a later visit.
+
+Pages come from the network first and fall back to the stored copy after 3 seconds. A new version waits until all open tabs of the old version are closed, so an open page never loses its files.
 
 ## Failure and safety behavior
 

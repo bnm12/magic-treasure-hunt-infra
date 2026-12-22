@@ -133,7 +133,7 @@ To switch between English and Danish, open the **Toybox** tab on the main websit
 
 In Chrome on Android, open the three-dot menu and tap **Add to home screen** or **Install app**. The **Toybox** tab also shows an **Install App** button when the browser offers installation.
 
-Reliable offline use after one online visit is planned, not built. Today's website does not cache every script, stylesheet, and hunt image reliably in advance, so load the website with an internet connection during the event.
+The website works offline after one online visit. Open it once with an internet connection before the event and wait until the page has finished loading. This has been checked in a desktop browser but not yet on a phone, so test the scanning station in flight mode beforehand.
 
 ### Common questions from families
 
