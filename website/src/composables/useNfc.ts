@@ -3,13 +3,19 @@ import type { ComputedRef, InjectionKey, Ref } from "vue";
 import { i18n } from "../i18n";
 import { resolveAppUrl } from "../utils/appUrl";
 import {
+  buildContentsWritePlan,
   buildInitializationWritePlan,
   buildWandWritePlan,
   decodeWandRecords,
+  isBlankWand,
+  isUsedWand,
   normalizeNdefRecordInit,
   normalizeNfcRecords,
+  semanticallyEquivalentWandRecords,
   toNdefRecordInit,
-  type WandDiagnostic,
+  type NormalizedNfcRecord,
+  type WandContents,
+  type WandLedgerRead,
   type WandMetadata as CodecWandMetadata,
 } from "../utils/wandLedgerCodec";
 import {
@@ -22,6 +28,7 @@ import {
   type NfcFailureReason,
   type NfcRecord,
   type NfcSession,
+  type NfcWriteOptions,
 } from "./nfcSession";
 
 const { t } = i18n.global;
@@ -37,15 +44,22 @@ export interface NfcStore {
   isWriting: ComputedRef<boolean>;
   status: Ref<string>;
   nfcCompatMessage: Ref<string>;
-  record1Preview: Ref<string>;
   collectedSpots: Ref<Record<number, number[]>>;
   wandMetadata: Ref<WandMetadata | null>;
-  wandDiagnostics: Ref<WandDiagnostic[]>;
   nfcSupported(): boolean;
   beginScanning(): Promise<ScanResult>;
   writeRecord1(request: ToyRecordWriteRequest): Promise<void>;
-  initializeWand(ownerName: string, creationYear: number): Promise<void>;
-  unlockTestSpot(year: number, spotId: number): Promise<void>;
+  /** Names a wand. A used wand keeps its creation year and progress. */
+  initializeWand(
+    ownerName: string,
+    creationYear: number,
+  ): Promise<{ keptProgress: boolean }>;
+  /** Reads one wand so its contents can be edited. */
+  readWand(): Promise<WandLedgerRead>;
+  /** Replaces name and progress, if the wand still matches what was read. */
+  repairWand(read: WandLedgerRead, contents: WandContents): Promise<void>;
+  /** Removes everything, if the wand still matches what was read. */
+  eraseWand(read: WandLedgerRead): Promise<void>;
 }
 
 export const NFC_STORE_KEY: InjectionKey<NfcStore> = Symbol("nfc-store");
@@ -55,59 +69,38 @@ interface WandMetadata {
   name: string;
 }
 
-function decodeBytes(data: Uint8Array): string {
-  try {
-    return new TextDecoder("utf-8").decode(data).trim();
-  } catch (error: unknown) {
-    if (error instanceof TypeError) return "";
-    throw error;
-  }
-}
-
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
 export function createNfcStore(session: NfcSession = createNfcSession()): NfcStore {
   const isScanning = computed(() => session.state.value === "scanning");
-  const isWriting = computed(() => session.state.value === "writing");
+  // Covers the read before a write as well as the write itself.
+  const wandOperationActive = ref(false);
+  const isWriting = computed(
+    () => wandOperationActive.value || session.state.value === "writing",
+  );
   const status = ref("");
   const nfcCompatMessage = ref("");
-  const record1Preview = ref("");
   const collectedSpots = ref<Record<number, number[]>>({});
   const wandMetadata = ref<WandMetadata | null>(null);
-  const wandDiagnostics = ref<WandDiagnostic[]>([]);
 
   // The wand is usually still at the phone when scanning resumes after a write.
   // Skip one "detected" message so it does not hide the write's outcome.
   let keepWriteOutcome = false;
 
   function updateReadState(records: NfcRecord[]) {
-    const normalized = normalizeNfcRecords(records);
-    applyDecodedState(normalized, decodeWandRecords(normalized));
+    applyDecodedState(decodeWandRecords(normalizeNfcRecords(records)));
     nfcCompatMessage.value = "";
     if (!keepWriteOutcome) status.value = t("nfc.detected");
     keepWriteOutcome = false;
   }
 
-  function applyDecodedState(
-    records: ReturnType<typeof normalizeNfcRecords>,
-    decoded: ReturnType<typeof decodeWandRecords>,
-  ) {
+  function applyDecodedState(decoded: WandLedgerRead) {
     collectedSpots.value = decoded.hunts;
     wandMetadata.value = decoded.metadata
       ? toUiMetadata(decoded.metadata)
       : null;
-    wandDiagnostics.value = decoded.diagnostics;
-
-    const first = records[0];
-    record1Preview.value = first
-      ? decodeBytes(first.data) || `(${first.recordType})`
-      : "";
-  }
-
-  function updateWriteState(records: ReturnType<typeof normalizeNfcRecords>) {
-    applyDecodedState(records, decodeWandRecords(records));
   }
 
   function toUiMetadata(metadata: CodecWandMetadata): WandMetadata {
@@ -163,41 +156,22 @@ export function createNfcStore(session: NfcSession = createNfcSession()): NfcSto
     return "ok";
   }
 
-  async function readTagOnce(prompt: string): Promise<NfcRecord[]> {
-    status.value = prompt;
-    const result = await session.readOnce();
-    if (!result.ok) {
-      applyFailure(result.reason, result.error);
-      throw new NfcSessionError(result.reason, result.error?.message);
-    }
-    return result.value;
-  }
-
   async function writeRecords(
-    records: ReturnType<typeof normalizeNfcRecords>,
+    records: NormalizedNfcRecord[],
+    options?: NfcWriteOptions,
   ): Promise<void> {
-    const result = await session.write({
-      records: records.map(toNdefRecordInit),
-    });
+    const result = await session.write(
+      { records: records.map(toNdefRecordInit) },
+      options,
+    );
     if (!result.ok) {
+      if (result.reason === "not-blank") {
+        throw new NfcSessionError("not-blank", t("nfc.wand_changed"));
+      }
       applyFailure(result.reason, result.error);
       throw new NfcSessionError(result.reason, result.error?.message);
     }
-  }
-
-  // A write pauses scanning. Remember whether to resume if that write fails.
-  let resumeAfterFailure = false;
-
-  function shouldAbortWrite(): boolean {
-    if (!nfcSupported()) {
-      nfcCompatMessage.value = t("nfc.unavailable");
-      return true;
-    }
-    if (isWriting.value) return true;
-
-    resumeAfterFailure = isScanning.value;
-    session.cancel();
-    return false;
+    applyDecodedState(decodeWandRecords(records));
   }
 
   async function keepReaderActive(): Promise<void> {
@@ -208,83 +182,156 @@ export function createNfcStore(session: NfcSession = createNfcSession()): NfcSto
     }
   }
 
-  async function writeRecord1(request: ToyRecordWriteRequest): Promise<void> {
-    if (shouldAbortWrite()) return;
+  /**
+   * Reads one wand and hands its records to `use`. Scanning is paused meanwhile
+   * and resumes afterwards, so Android does not open the wand's link while the
+   * wand is still at the phone.
+   */
+  async function withWand<T>(
+    prompt: string,
+    describeFailure: (error: string) => string,
+    use: (records: NormalizedNfcRecord[]) => Promise<T>,
+  ): Promise<T> {
+    if (!nfcSupported()) {
+      nfcCompatMessage.value = t("nfc.unavailable");
+      throw new NfcSessionError("unsupported", t("nfc.unavailable"));
+    }
+    if (isWriting.value) throw new NfcSessionError("busy", t("nfc.busy"));
 
-    status.value = t("nfc.write_verify");
-
+    const wasScanning = isScanning.value;
+    wandOperationActive.value = true;
+    session.cancel();
+    status.value = prompt;
     try {
-      const currentRecords = await readTagOnce(t("nfc.write_verify_reading"));
-      const plan = buildWandWritePlan(normalizeNfcRecords(currentRecords), {
-        kind: "record1",
-        record: normalizeNdefRecordInit(buildToyRecord(request)),
-      });
-
-      await writeRecords(plan.records);
-      updateWriteState(plan.records);
-      status.value = t("nfc.write_record1_success");
+      const read = await session.readOnce();
+      if (!read.ok) {
+        applyFailure(read.reason, read.error);
+        throw new NfcSessionError(read.reason, read.error?.message);
+      }
+      const result = await use(normalizeNfcRecords(read.value));
       void keepReaderActive();
+      return result;
     } catch (error: unknown) {
-      status.value = t("nfc.write_record1_failed", {
-        error: errorMessage(error),
-      });
-      if (resumeAfterFailure) void keepReaderActive();
+      status.value = describeFailure(errorMessage(error));
+      if (wasScanning) void keepReaderActive();
+      throw error;
+    } finally {
+      wandOperationActive.value = false;
     }
   }
 
-  async function initializeWand(
+  function appLinkRecord(): NormalizedNfcRecord {
+    return normalizeNdefRecordInit({
+      recordType: "url",
+      data: resolveAppUrl(""),
+    });
+  }
+
+  async function writeRecord1(request: ToyRecordWriteRequest): Promise<void> {
+    try {
+      await withWand(
+        t("nfc.write_verify_reading"),
+        (error) => t("nfc.write_record1_failed", { error }),
+        async (records) => {
+          const plan = buildWandWritePlan(records, {
+            kind: "record1",
+            record: normalizeNdefRecordInit(buildToyRecord(request)),
+          });
+          await writeRecords(plan.records);
+          status.value = t("nfc.write_record1_success");
+        },
+      );
+    } catch {
+      // The status already describes the failure.
+    }
+  }
+
+  function initializeWand(
     ownerName: string,
     creationYear: number,
-  ): Promise<void> {
-    if (shouldAbortWrite()) return;
+  ): Promise<{ keptProgress: boolean }> {
+    return withWand(
+      t("nfc.init_prompt"),
+      (error) => t("nfc.init_failed", { error }),
+      async (records) => {
+        if (isUsedWand(records)) {
+          const { metadata } = decodeWandRecords(records);
+          const plan = buildContentsWritePlan(records, {
+            ownerName,
+            creationYear: metadata?.creationYear ?? creationYear,
+          });
+          await writeRecords(plan.records);
+          status.value = t("nfc.init_kept", { name: ownerName });
+          return { keptProgress: true };
+        }
 
-    status.value = t("nfc.init_prompt");
+        const plan = buildInitializationWritePlan(
+          appLinkRecord(),
+          ownerName,
+          creationYear,
+        );
+        // Guards against a used wand being swapped in after the read.
+        await writeRecords(plan.records, { onlyIfBlank: records.length === 0 });
+        status.value = t("nfc.init_success", {
+          name: ownerName,
+          year: creationYear,
+        });
+        return { keptProgress: false };
+      },
+    );
+  }
 
-    try {
-      const plan = buildInitializationWritePlan(
-        normalizeNdefRecordInit({
-          recordType: "url",
-          data: resolveAppUrl(""),
-        }),
-        ownerName,
-        creationYear,
-      );
+  function readWand(): Promise<WandLedgerRead> {
+    return withWand(
+      t("nfc.read_prompt"),
+      (error) => t("nfc.scan_failed", { error }),
+      async (records) => {
+        const read = decodeWandRecords(records);
+        applyDecodedState(read);
+        status.value = t("nfc.detected");
+        return read;
+      },
+    );
+  }
 
-      await writeRecords(plan.records);
-      updateWriteState(plan.records);
-      status.value = t("nfc.init_success", {
-        name: ownerName,
-        year: creationYear,
-      });
-      void keepReaderActive();
-    } catch (error: unknown) {
-      status.value = t("nfc.init_failed", { error: errorMessage(error) });
-      if (resumeAfterFailure) void keepReaderActive();
-      throw error;
+  function requireSameWand(
+    read: WandLedgerRead,
+    records: NormalizedNfcRecord[],
+  ): void {
+    if (!semanticallyEquivalentWandRecords(read.records, records)) {
+      throw new Error(t("nfc.wand_changed"));
     }
   }
 
-  async function unlockTestSpot(year: number, spotId: number): Promise<void> {
-    if (shouldAbortWrite()) return;
+  function repairWand(
+    read: WandLedgerRead,
+    contents: WandContents,
+  ): Promise<void> {
+    return withWand(
+      t("nfc.repair_prompt"),
+      (error) => t("nfc.repair_failed", { error }),
+      async (records) => {
+        requireSameWand(read, records);
+        const plan = buildContentsWritePlan(
+          isBlankWand(records) ? [appLinkRecord()] : records,
+          contents,
+        );
+        await writeRecords(plan.records);
+        status.value = t("nfc.repair_success", { name: contents.ownerName });
+      },
+    );
+  }
 
-    status.value = t("nfc.unlock_prompt", { spot: spotId, year });
-
-    try {
-      const currentRecords = await readTagOnce(t("nfc.write_verify_reading"));
-      const plan = buildWandWritePlan(normalizeNfcRecords(currentRecords), {
-        kind: "spot",
-        year,
-        spotId,
-      });
-
-      await writeRecords(plan.records);
-      updateWriteState(plan.records);
-      status.value = t("nfc.unlock_success", { spot: spotId, year });
-      void keepReaderActive();
-    } catch (error: unknown) {
-      status.value = t("nfc.unlock_failed", { error: errorMessage(error) });
-      if (resumeAfterFailure) void keepReaderActive();
-    }
+  function eraseWand(read: WandLedgerRead): Promise<void> {
+    return withWand(
+      t("nfc.repair_prompt"),
+      (error) => t("nfc.erase_failed", { error }),
+      async (records) => {
+        requireSameWand(read, records);
+        await writeRecords([{ recordType: "empty", data: new Uint8Array() }]);
+        status.value = t("nfc.erase_success");
+      },
+    );
   }
 
   return {
@@ -292,15 +339,15 @@ export function createNfcStore(session: NfcSession = createNfcSession()): NfcSto
     isWriting,
     status,
     nfcCompatMessage,
-    record1Preview,
     collectedSpots,
     wandMetadata,
-    wandDiagnostics,
     nfcSupported,
     beginScanning,
     writeRecord1,
     initializeWand,
-    unlockTestSpot,
+    readWand,
+    repairWand,
+    eraseWand,
   };
 }
 

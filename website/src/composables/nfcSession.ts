@@ -15,6 +15,7 @@ export type NfcFailureReason =
   | "timeout"
   | "read-failed"
   | "write-failed"
+  | "not-blank"
   | "unknown";
 
 export interface NfcRecord {
@@ -36,6 +37,11 @@ export interface NfcScanHandlers {
   onError(reason: NfcFailureReason, error?: Error): void;
 }
 
+export interface NfcWriteOptions {
+  /** Refuse a tag that already holds any record. */
+  onlyIfBlank?: boolean;
+}
+
 export interface NfcAdapter {
   isSupported(): boolean;
   scan(options: {
@@ -43,7 +49,11 @@ export interface NfcAdapter {
     onReading(records: NfcRecord[]): void;
     onReadingError(): void;
   }): Promise<void>;
-  write(message: NDEFMessageInit, signal: AbortSignal): Promise<void>;
+  write(
+    message: NDEFMessageInit,
+    signal: AbortSignal,
+    options?: NfcWriteOptions,
+  ): Promise<void>;
 }
 
 export interface NfcSession {
@@ -54,7 +64,10 @@ export interface NfcSession {
   startScan(handlers: NfcScanHandlers): Promise<NfcResult<void>>;
   /** Stops after the first reading, read error, or timeout. */
   readOnce(timeoutMs?: number): Promise<NfcResult<NfcRecord[]>>;
-  write(message: NDEFMessageInit): Promise<NfcResult<void>>;
+  write(
+    message: NDEFMessageInit,
+    options?: NfcWriteOptions,
+  ): Promise<NfcResult<void>>;
   cancel(): void;
   dispose(): void;
 }
@@ -88,6 +101,8 @@ function defaultFailureMessage(reason: NfcFailureReason): string {
       return "The NFC tag could not be read.";
     case "write-failed":
       return "The NFC tag could not be written.";
+    case "not-blank":
+      return "The NFC tag already holds data.";
     default:
       return "The NFC operation failed.";
   }
@@ -188,12 +203,24 @@ class BrowserNfcAdapter implements NfcAdapter {
     }
   }
 
-  async write(message: NDEFMessageInit, signal: AbortSignal): Promise<void> {
+  async write(
+    message: NDEFMessageInit,
+    signal: AbortSignal,
+    options: NfcWriteOptions = {},
+  ): Promise<void> {
     if (signal.aborted) {
       throw new NfcSessionError("cancelled");
     }
     const reader = new NDEFReader();
-    await reader.write(message);
+    try {
+      await reader.write(message, { overwrite: !options.onlyIfBlank });
+    } catch (error: unknown) {
+      // Chromium reports this with the same error type as a denied permission.
+      if (options.onlyIfBlank && errorName(error) === "NotAllowedError") {
+        throw new NfcSessionError("not-blank");
+      }
+      throw error;
+    }
     if (signal.aborted) {
       throw new NfcSessionError("cancelled");
     }
@@ -334,7 +361,10 @@ export function createNfcSession(
     });
   }
 
-  async function write(message: NDEFMessageInit): Promise<NfcResult<void>> {
+  async function write(
+    message: NDEFMessageInit,
+    options?: NfcWriteOptions,
+  ): Promise<NfcResult<void>> {
     if (disposed) {
       return {
         ok: false,
@@ -372,7 +402,7 @@ export function createNfcSession(
     state.value = "writing";
 
     try {
-      await adapter.write(message, controller.signal);
+      await adapter.write(message, controller.signal, options);
       if (controller.signal.aborted) {
         return {
           ok: false,

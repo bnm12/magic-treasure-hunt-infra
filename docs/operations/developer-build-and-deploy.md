@@ -77,7 +77,7 @@ Recent changes have been verified only with automated host tests. No real phone 
 1. Run `npm test` and `npm run build`.
 2. Compile and upload `arduino/esp32/esp32.ino`.
 3. Initialise a test wand in `/management/` on Android Chrome.
-4. Configure the spot box with the intended year and spot ID. Unconfigured boxes default to spot 3 and year 2026 in `HuntShared.h`.
+4. Configure the spot box with the intended year and spot ID. An unconfigured box refuses to write.
 5. Tap the wand on the spot box and check `SUCCESS` in the terminal.
 6. Scan the wand on the main website in Android Chrome and confirm Record 1, metadata, and prior years remain intact.
 

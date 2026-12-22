@@ -32,7 +32,7 @@ Read the smallest canonical document that covers the task:
 - Discover owned records by type and year. Physical record order is non-semantic.
 - Keep Record 1 user-controlled and preserve it opaquely.
 - Treat valid `x-hunt:meta` as a validation and write gate, not cryptographic authentication.
-- Keep the main website read-only for hunt state and limited to Record 1 writes, while management owns setup and debug writes. Temporary admin tools in Toybox are planned to move to management.
+- Keep the main website read-only for hunt state and limited to Record 1 writes. Management owns wand setup, repair, erasing, and spot box configuration.
 - Keep static hunt discovery, validation, and canonical indexes in the hunt catalog without replacing wand data as hunt-state storage.
 - Target the ESP32-C3 on a LOLIN C3 Mini with a PN532 over I2C and NTAG216 glass ampoules with about 888 writable bytes.
 

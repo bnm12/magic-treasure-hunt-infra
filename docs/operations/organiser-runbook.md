@@ -39,7 +39,7 @@ Before the October 2027 event, run a full rehearsal with all 10 spot boxes, real
 
 ## Configuring spot boxes
 
-**Unconfigured boxes write spot 3 for year 2026.** Every new or erased spot box defaults to spot 3, year 2026, and will write that onto wands. Configure and verify every box before putting it out.
+**A box works only after it is configured.** A new or erased spot box refuses every wand and shows `NOT CONFIGURED` until you set both a hunt year and a spot ID. Configure and test every box before putting it out.
 
 Open the management app by adding `/management/` to the website address. No password is needed. Tap **Spot Configurator** in the bottom navigation.
 
@@ -98,7 +98,7 @@ SUCCESS: spot 3 written to year 2026
 
 Every blank wand must be initialised before spot boxes accept it. Initialisation writes the main website URL to Record 1, the child's name, and the creation year.
 
-**Only initialise blank wands.** Today, **Initialize Wand** overwrites the wand without checking for existing progress and erases any collected spots. Do not run it on a wand that already has hunt progress. Keeping existing progress when re-initialising a wand is planned, not built.
+**Used wands are safe.** If a wand already has a name or collected spots, **Initialize Wand** changes only the name and keeps the progress. To start a wand over, use **Erase Wand** on the **Repair Wand** tab first.
 
 ### Steps
 
@@ -181,7 +181,9 @@ Connect in **Spot Configurator** and watch **Received Data** while tapping a wan
 - `TRY AGAIN: hold the wand still until it is done.`
   The wand moved or the write could not be verified. Tap the same wand on the same spot box immediately before anyone else taps it. The box remembers the unfinished write and completes it. If one wand fails repeatedly across different boxes, pull it aside for hardware inspection.
 - `NOT SET UP: initialize this wand first. Nothing was written.`
-  The box found no valid wand data. If the wand is blank, initialise it in **Wand Workshop**. If it has worked before, do not initialise it, because that erases its progress. A tap may have been cut short at another spot box, so tap it again on the box where it last failed. If that does not help, set the wand aside.
+  The box found no valid wand data. If the wand is blank, initialise it in **Wand Workshop**. If it has worked before, a tap may have been cut short at another spot box, so tap it again on the box where it last failed. If that does not help, use **Repair Wand**.
+- `NOT CONFIGURED: set the hunt year and spot ID first. Nothing was written.`
+  The box has not been set up. Follow [Configuring spot boxes](#configuring-spot-boxes).
 - `NO ROOM: the wand is full. Shorten Record 1. Nothing was written.`
   The wand ran out of space. On the main website, open the **Toybox** tab, write a shorter link or note under **Default Tap Action**, then tap the spot box again. Collected spots are preserved.
 - `Not NTAG21x/Ultralight (UID != 7 bytes), skipping write.`
@@ -196,12 +198,15 @@ Connect in **Spot Configurator** and watch **Received Data** while tapping a wan
 
 ### A child lost their wand
 
-Progress is stored only on the physical wand, with no server backup. Today you can initialise a new blank wand with the child's name so they can start fresh. A **Repair wand** page in management to rebuild a lost wand with its prior spots is planned, not built.
+Progress is stored only on the physical wand, with no server backup. Rebuild it on a blank wand:
+
+1. In the management app, open the **Repair Wand** tab and tap **Read Wand** with the blank wand at the phone.
+2. Type the child's name and tick the spots they remember collecting.
+3. Tap **Save to Wand** and hold the same wand still against the phone.
 
 ### A spot box wrote the wrong spot ID
 
 1. Connect to the box in **Spot Configurator** and fix its **Hunt Year** and **Spot ID** first.
-2. **Today there is no tool to remove a wrong spot from a wand.**
-3. To grant affected children the spot they actually visited, open the **main website**, not `/management/`, on an Android phone. Open the **Toybox** tab, scroll to **Admin Tools**, and use **Unlock Test Treasure** to add the correct spot ID for the hunt year. That tool can only add spots and cannot remove the wrong one.
-
-Removing wrong spots and editing a wand's collected spots is part of the planned **Repair wand** page in management.
+2. In the management app, open the **Repair Wand** tab and tap **Read Wand** with the affected wand at the phone.
+3. Untick the wrong spot and tick the one the child visited.
+4. Tap **Save to Wand** and hold the same wand still against the phone. If the app says it is a different wand, tap **Read Another Wand** and start again.

@@ -2,7 +2,7 @@ export function resolveAppUrl(path = ""): string {
   const normalizedPath = path.replace(/^\/+/, "");
   const baseUrl =
     typeof document !== "undefined"
-      ? document.baseURI.replace(/management\//, "")
+      ? document.baseURI.replace(/[?#].*$/, "").replace(/management\/$/, "")
       : import.meta.env.BASE_URL;
 
   return new URL(normalizedPath, baseUrl).toString();

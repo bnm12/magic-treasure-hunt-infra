@@ -49,7 +49,7 @@ Reads never mutate the wand. The codec returns valid progress together with type
 
 ## Write behavior
 
-All website spot writes, including `unlockTestSpot`, require one valid `x-hunt:meta` record. Missing, malformed, duplicate, or conflicting metadata blocks the write. Spot writes never invent metadata; wand initialisation is an explicit operation.
+Spot writes require one valid `x-hunt:meta` record. Missing, malformed, duplicate, or conflicting metadata blocks the write. Spot writes never invent metadata; initialisation and repair are explicit organiser operations.
 
 An intentional spot write canonicalizes the message:
 
@@ -64,7 +64,15 @@ Spot IDs outside 1 to 64 fail with an explicit typed error. A supplied capacity 
 
 Record 1 writes do not modify hunt state and do not require metadata.
 
-Today, `initializeWand` writes a fresh Record 1 URL and `x-hunt:meta` record directly without reading existing records. Keeping existing progress when re-initialising a used wand is planned; see [project-overview-and-current-state.md](project-overview-and-current-state.md).
+### Organiser writes
+
+The management app reads the wand before every write.
+
+- **Initialise.** A wand with any owned record after Record 1 is in use: only its metadata is replaced, and a valid creation year is kept. Any other tag gets a new Record 1 link and metadata. When the tag was read as blank, the write is refused if the tag is no longer blank.
+- **Repair.** Replaces the metadata and all owned hunt records with the contents the organiser confirmed. Damaged and duplicate owned records are dropped. Record 1 and opaque records are kept. A blank tag gets a new Record 1 link.
+- **Erase.** Replaces the whole message with one empty record, after a separate confirmation.
+
+Repair and erase are refused unless the wand still holds what was read.
 
 ### Spot box writes
 

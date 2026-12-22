@@ -46,6 +46,22 @@
         </PageLayout>
 
         <PageLayout
+          v-else-if="currentPage === 'repairWand'"
+          key="repairWand"
+          :nfc-compat-message="nfcCompatMessage"
+          :nfc-toast-visible="nfcToastVisible"
+          :is-writing="isWriting"
+          :nfc-status="status"
+          :hero-icon="IconSeeking"
+          :hero-eyebrow="t('repair_page.eyebrow')"
+          :hero-title="t('repair_page.title')"
+          :hero-copy="t('repair_page.copy')"
+          :hero-compact="true"
+        >
+          <RepairWandPage />
+        </PageLayout>
+
+        <PageLayout
           v-else-if="currentPage === 'configureSpot'"
           key="configureSpot"
           :nfc-compat-message="nfcCompatMessage"
@@ -78,14 +94,20 @@ import MagicBackground from "./components/MagicBackground.vue";
 import PageLayout from "./components/PageLayout.vue";
 import BottomNav from "./components/BottomNav.vue";
 import InitializePage from "./components/InitializePage.vue";
+import RepairWandPage from "./components/RepairWandPage.vue";
 import ConfigureSpotPage from "./components/ConfigureSpotPage.vue";
 import IconWandTweaker from "./components/icons/IconWandTweaker.vue";
+import IconSeeking from "./components/icons/IconSeeking.vue";
 import IconWand from "./components/icons/IconWand.vue";
 import type { NavTab } from "./components/BottomNav.vue";
 
 const { t } = useI18n();
 const { nfcCompatMessage, isWriting, status, nfcSupported } = useNfc();
-const { currentPage } = useRouter();
+const { currentPage } = useRouter([
+  "initialize",
+  "repairWand",
+  "configureSpot",
+]);
 const {
   uiYears,
   isLoading,
@@ -99,6 +121,7 @@ const currentYear = computed(() => {
 
 const navTabs = computed<NavTab[]>(() => [
   { id: "initialize", label: t("init_page.title"), icon: IconWandTweaker },
+  { id: "repairWand", label: t("repair_page.title"), icon: IconSeeking },
   { id: "configureSpot", label: t("configure_page.title"), icon: IconWand },
 ]);
 

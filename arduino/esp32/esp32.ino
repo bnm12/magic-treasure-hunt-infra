@@ -275,6 +275,13 @@ void loop() {
     return;
   }
 
+  if (!isConfigured()) {
+    CombiSerial.println("NOT CONFIGURED: set the hunt year and spot ID first. Nothing was written.");
+    rememberUid(uid, uidLength);
+    delay(kPollIntervalMs);
+    return;
+  }
+
   const SpotOutcome outcome =
       spotWriter.collect(tagPages, uid, uidLength, huntYear, spotId);
   reportOutcome(outcome);
