@@ -24,18 +24,20 @@ npm run generate:fixtures
 ```
 
 - `npm install` installs the website workspace dependencies and the pinned `@zigc/cli` host compiler.
-- `npm test` runs `npm run test:website` for Vitest and `npm run test:native` for the native C++ tests compiled with Zig. Neither suite requires a browser or physical hardware.
+- `npm test` runs `npm run test:website` for Vitest, `npm run test:native` for the native C++ tests compiled with Zig, and `npm run test:rig` for the simulated hardware tests. None of them requires a browser or physical hardware.
 - `npm run dev` starts the Vite HTTPS dev server using `mkcert` on port 5173. Restart it if you add a new hunt year folder under `website/public/hunts/`.
 - `npm run build` type-checks the `.ts` and `.vue` files with `vue-tsc` and builds the static site into `website/dist/`, including both the main website and `/management/`.
 - `npm run generate:fixtures` regenerates `arduino/esp32/native/generated/wand_fixtures.h` from `website/src/utils/test-fixtures/wand-ledger-codec.json`. Run it after changing the shared fixture file.
 
 The native test runner in `tools/run-wand-native-tests.mjs` compiles and runs `WandNdefCodec.cpp`, `SpotWriter.cpp`, and `LineBuffer.h` without Arduino, BLE, EEPROM, or JSON dependencies. `spot_writer_test.cpp` simulates lifting a wand after every page write and checks that the next tap completes it.
 
+`npm run test:rig` runs the hardware test scenarios against a simulator. With the two test boards plugged in, the same scenarios run on real hardware; see [hardware-test-rig.md](hardware-test-rig.md).
+
 ## Deployment and localization
 
 Pushing changes to `website/**`, `package.json`, or `package-lock.json` on `main` triggers `.github/workflows/website-static.yml`, which runs `npm ci --include=optional`, `npm test`, and `npm run build`, then deploys `website/dist` to GitHub Pages. Pull requests run the same checks without deploying.
 
-Changes under `arduino/**` or `tools/**` trigger `.github/workflows/firmware.yml`, which runs the native tests and compiles the firmware with ESP32 core 3.3.7. It never deploys.
+Changes under `arduino/**` or `tools/**` trigger `.github/workflows/firmware.yml`, which runs the native and simulated rig tests and compiles the spot box firmware with ESP32 core 3.3.7, its test build, and the test helper firmware. It never deploys.
 
 UI translations live in `website/src/locales/en.json` and `website/src/locales/da.json`, with English as the current UI fallback. Keep key sets identical across locale files. Hunt titles, spot names, hints, and images live in `website/public/hunts/<YYYY>/`; see [`website/public/hunts/README.md`](../../website/public/hunts/README.md).
 
@@ -70,7 +72,7 @@ LOLIN C3 Mini GND    -> PN532 GND
 
 ### Libraries
 
-Install the `PN532` and `PN532_I2C` folders from [elechouse/PN532](https://github.com/elechouse/PN532) at commit `12663d9dc35e081277750f11fcbfc57e693b8768`, the revision CI compiles against. `Wire`, `EEPROM`, and the BLE headers come with the ESP32 Arduino core. The sketch uses `WandNdefCodec.*` and `SpotWriter.*` directly and needs no MFRC522 or legacy NDEF library.
+No third-party Arduino libraries are required for the spot box firmware. `Wire`, `EEPROM`, and the BLE headers come with the ESP32 Arduino core. `Pn532Reader.h` talks to the PN532 directly over I2C, and the sketch uses `WandNdefCodec.*` and `SpotWriter.*` directly with no external PN532, MFRC522, or NDEF library.
 
 ## Hardware verification checklist
 

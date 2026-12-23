@@ -7,6 +7,7 @@ Read the smallest canonical document that covers the task:
 - Wand wire contract: [`docs/reference/wand-nfc-data-contract.md`](docs/reference/wand-nfc-data-contract.md)
 - Architecture and module ownership: [`docs/reference/system-architecture-and-data-flows.md`](docs/reference/system-architecture-and-data-flows.md)
 - Build, firmware, and deployment: [`docs/operations/developer-build-and-deploy.md`](docs/operations/developer-build-and-deploy.md)
+- Automated hardware tests: [`docs/operations/hardware-test-rig.md`](docs/operations/hardware-test-rig.md)
 - Event operations: [`docs/operations/organiser-runbook.md`](docs/operations/organiser-runbook.md)
 - Documentation maintenance: [`docs/operations/documentation-maintenance.md`](docs/operations/documentation-maintenance.md)
 - Domain glossary: [`CONTEXT.md`](CONTEXT.md)
@@ -20,6 +21,8 @@ Read the smallest canonical document that covers the task:
 
 - `website/` contains the main website and the management app.
 - `arduino/esp32/` contains the spot box firmware and its native C++ tests.
+- `arduino/test-helper/` contains the firmware for the test rig's second board.
+- `tools/rig/` contains the hardware test runner and its scenarios.
 - `docs/reference/` contains product, protocol, and architecture references.
 - `docs/operations/` contains build, event, and documentation guides.
 - `docs/adr/` records accepted hard-to-reverse decisions.

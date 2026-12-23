@@ -36,6 +36,7 @@ class FakeTag : public TagPages {
   bool read(uint8_t firstPage, uint8_t out[16]) override {
     if (writesLeft == 0 || readsLeft == 0) return false;
     if (readsLeft != kNever) --readsLeft;
+    ++reads;
     memcpy(out, memory + firstPage * 4, 16);
     return true;
   }
@@ -48,11 +49,27 @@ class FakeTag : public TagPages {
     return true;
   }
 
+  uint8_t readRange(uint8_t firstPage, uint8_t pageCount,
+                    uint8_t* out) override {
+    if (!fastReadEnabled) {
+      return TagPages::readRange(firstPage, pageCount, out);
+    }
+    if (pageCount == 0 || writesLeft == 0 || readsLeft == 0) return 0;
+    if (readsLeft != kNever) --readsLeft;
+    ++reads;
+    const uint8_t count =
+        pageCount > kMaxFastReadPages ? kMaxFastReadPages : pageCount;
+    memcpy(out, memory + firstPage * 4, static_cast<size_t>(count) * 4);
+    return count;
+  }
+
   Bytes userArea() const { return Bytes(memory + 16, memory + 16 + 872); }
 
   uint8_t memory[231 * 4 + 16] = {0};
+  bool fastReadEnabled = false;
   size_t writesLeft = kNever;  // Zero means the wand is out of the field.
   size_t readsLeft = kNever;
+  size_t reads = 0;
   size_t writes = 0;
 };
 
@@ -118,6 +135,50 @@ void testCollectsOnce() {
 
   check(tap(writer, tag, 4) == SpotOutcome::kCollected, "next spot collects");
   check(tag.writes <= 2, "another spot in the same year rewrites only the mask");
+
+  // On a large wand, collecting another spot in the same year should verify
+  // only the changed page span rather than re-reading the entire wand.
+  FakeTag big(tagData({contact(200), kMeta,
+                       {0x04, "x-hunt:2026", {0, 0, 0, 0, 0, 0, 0, 1}}}));
+  big.reads = 0;
+  big.writes = 0;
+  check(tap(writer, big, 2) == SpotOutcome::kCollected,
+        "same-year tap on large wand collects");
+  check(big.writes <= 2, "same-year tap on large wand writes only mask pages");
+  // Initial read of ~250 bytes is ~16 reads (using READ(3) pages 4..6) + 1
+  // verification read = ~17 reads total, far fewer than full-wand re-read (~33).
+  check(big.reads <= 20, "same-year verification skips unchanged pages");
+
+  // With FAST_READ (up to 28 pages / 112 B per RF exchange), the same 250-byte
+  // wand takes only ~4 RF reads total (including verification).
+  FakeTag bigFast(tagData({contact(200), kMeta,
+                           {0x04, "x-hunt:2026", {0, 0, 0, 0, 0, 0, 0, 1}}}));
+  bigFast.fastReadEnabled = true;
+  check(tap(writer, bigFast, 2) == SpotOutcome::kCollected,
+        "FAST_READ same-year tap on large wand collects");
+  check(bigFast.writes <= 2, "FAST_READ same-year writes only mask pages");
+  check(bigFast.reads <= 4, "FAST_READ reads large wand in <= 4 exchanges");
+
+  // Typical ~65-byte wand collects in <= 2 RF reads (1 initial + 1 verify).
+  FakeTag typicalFast(tagData(
+      {kUrl, kMeta, {0x04, "x-hunt:2026", {0, 0, 0, 0, 0, 0, 0, 1}}}));
+  typicalFast.fastReadEnabled = true;
+  check(tap(writer, typicalFast, 2) == SpotOutcome::kCollected,
+        "FAST_READ typical same-year tap collects");
+  check(typicalFast.reads <= 2,
+        "FAST_READ typical wand collects in <= 2 RF reads");
+
+  // Lift-point recovery also works with FAST_READ enabled.
+  FakeTag liftedFast(tagData({kUrl, kMeta, kHunt2025}));
+  liftedFast.fastReadEnabled = true;
+  liftedFast.writesLeft = 2;
+  check(tap(writer, liftedFast, 3) == SpotOutcome::kTryAgain,
+        "FAST_READ lifted write asks to try again");
+  liftedFast.writesLeft = kNever;
+  check(tap(writer, liftedFast, 3) == SpotOutcome::kCollected,
+        "FAST_READ interrupted write recovers on next tap");
+  check(tap(writer, liftedFast, 3) == SpotOutcome::kAlreadyCollected,
+        "FAST_READ recovered wand reports already collected");
 }
 
 // Lifts the wand after every possible page write, then taps it again.

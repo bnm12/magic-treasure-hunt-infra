@@ -13,7 +13,7 @@ npm run dev
 npm run build
 ```
 
-`npm test` runs the website Vitest suite and the native C++ wand codec and spot writer tests. Use `npm run test:website` or `npm run test:native` to run one suite. See [developer-build-and-deploy.md](docs/operations/developer-build-and-deploy.md) for firmware builds, wiring, and fixture generation.
+`npm test` runs the website Vitest suite, the native C++ tests, and the hardware test scenarios against a simulator. Use `npm run test:website`, `npm run test:native`, or `npm run test:rig` to run one suite. See [developer-build-and-deploy.md](docs/operations/developer-build-and-deploy.md) for firmware builds, wiring, and fixture generation.
 
 ## Documentation
 
@@ -24,6 +24,7 @@ npm run build
 | Wand NFC data contract | [wand-nfc-data-contract.md](docs/reference/wand-nfc-data-contract.md) |
 | System architecture and data flows | [system-architecture-and-data-flows.md](docs/reference/system-architecture-and-data-flows.md) |
 | Developer build, firmware, and deploy | [developer-build-and-deploy.md](docs/operations/developer-build-and-deploy.md) |
+| Automated hardware tests | [hardware-test-rig.md](docs/operations/hardware-test-rig.md) |
 | Event organiser runbook | [organiser-runbook.md](docs/operations/organiser-runbook.md) |
 | Documentation maintenance | [documentation-maintenance.md](docs/operations/documentation-maintenance.md) |
 | Domain glossary | [CONTEXT.md](CONTEXT.md) |

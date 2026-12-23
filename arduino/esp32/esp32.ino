@@ -1,197 +1,232 @@
-// Kept from initial ESP32-C3 bring-up; removing it is unverified on hardware.
-#pragma GCC optimize("O0")
-
 #include <Wire.h>
-#include <PN532_I2C.h>
-#include <PN532.h>
-#include "HuntShared.h"
+
+#include "CombiSerial.h"
+#include "Pn532Reader.h"
+#include "SpotCommandHandler.h"
+#include "SpotConfig.h"
+#include "SpotEepromStore.h"
+#include "SpotFeedback.h"
 #include "SpotWriter.h"
+#include "StatusLedFeedback.h"
+#ifdef HUNT_TEST_RIG
+#include "TestRig.h"
+#endif
 
-// ─── C3 Mini Pinout ─────────────────────────────────────────────────────────
-// GPIO8  -> SDA
-// GPIO10 -> SCL
-// GPIO9  -> Boot button (used to enable BLE advertising)
+// ─── LOLIN C3 Mini Pinout ───────────────────────────────────────────────────
+// GPIO8  -> PN532 SDA
+// GPIO10 -> PN532 SCL
+// GPIO9  -> Boot button (hold to enable BLE advertising)
 // GPIO7  -> Onboard LED (mono LED on C3 Mini v1.0.0; WS2812 RGB on v2.1.0)
-// 3V3    -> VCC
-// GND    -> GND
+// 3V3    -> PN532 VCC
+// GND    -> PN532 GND
 
-constexpr uint8_t kI2cSdaPin          = 8;
-constexpr uint8_t kI2cSclPin          = 10;
-constexpr uint8_t kButtonPin          = 9;
-constexpr uint8_t kLedPin             = 7;
-constexpr uint8_t kLedOn              = HIGH;
-constexpr uint8_t kLedOff             = LOW;
-constexpr uint8_t kPn532I2cAddress    = 0x24;
+constexpr uint8_t kI2cSdaPin = 8;
+constexpr uint8_t kI2cSclPin = 10;
+constexpr uint8_t kButtonPin = 9;
+constexpr uint8_t kLedPin = 7;
+constexpr uint8_t kLedOn = HIGH;
+constexpr uint8_t kLedOff = LOW;
 
-constexpr uint16_t kPn532BootDelayMs       = 2000;
-constexpr uint16_t kRetryIntervalMs        = 2000;
-constexpr uint32_t kHealthCheckIntervalMs  = 5000;
-constexpr uint8_t  kPassiveActivationRetries = 0x20;
-constexpr uint16_t kCiuRfCfgRegister       = 0x6316;
+constexpr uint16_t kPn532BootDelayMs = 2000;
+constexpr uint16_t kPollIntervalMs = 20;
+constexpr uint16_t kReadDebounceMs = 450;
+constexpr uint32_t kRetryIntervalMs = 2000;
+constexpr uint32_t kHealthCheckIntervalMs = 5000;
 
-PN532_I2C pn532I2c(Wire);
-PN532     pn532(pn532I2c);
+// ─── Core Subsystems ────────────────────────────────────────────────────────
 
-uint32_t lastRetryAt   = 0;
+CombiSerialClass CombiSerial;
+SpotConfig spotConfig;
+SpotEepromStore eepromStore;
+Pn532Reader nfcReader(Wire, kI2cSdaPin, kI2cSclPin);
+SpotWriter spotWriter;
+StatusLedFeedback statusLed(kLedPin, kLedOn, kLedOff);
+SpotFeedbackMux feedback;
+
+uint8_t lastUid[10] = {0};
+uint8_t lastUidLength = 0;
+uint32_t lastSeenAt = 0;
+uint32_t lastRetryAt = 0;
 uint32_t lastHealthyAt = 0;
-bool     initialized   = false;
+uint32_t lastPollAt = 0;
 
-// ─── PN532 Helpers ──────────────────────────────────────────────────────────
+// ─── Test Rig Bridge (excluded from normal event builds) ────────────────────
 
-// Talks to the tag through the PN532 transport directly. The library's
-// mifareultralight_* helpers refuse to read past page 63, discard 12 of the 16
-// bytes each READ returns, and report refused writes as successful.
-class Pn532TagPages : public TagPages {
+#ifdef HUNT_TEST_RIG
+class TestRigReader : public TestRigBoard {
  public:
-  bool read(uint8_t firstPage, uint8_t out[16]) override {
-    const uint8_t command[] = {kInDataExchange, kTagNumber, kTagRead, firstPage};
-    uint8_t response[17];
-    if (!exchange(command, sizeof(command), response, sizeof(response))) return false;
-    memcpy(out, response + 1, 16);
+  void setField(bool on) override { nfcReader.setField(on); }
+  bool readerReady() override { return nfcReader.checkHealth(); }
+  uint32_t countReads(uint32_t attempts) override {
+    uint32_t good = 0;
+    for (uint32_t i = 0; i < attempts; ++i) {
+      uint8_t uid[10];
+      uint8_t uidLength = 0;
+      uint8_t pages[16];
+      if (nfcReader.pollTarget(uid, &uidLength, 150) &&
+          nfcReader.read(4, pages)) {
+        ++good;
+      }
+      yield();
+    }
+    return good;
+  }
+  bool writePages(const uint8_t expectedUid[7], uint8_t firstPage,
+                  const uint8_t* data, size_t length) override {
+    if (!nfcReader.isReady()) return false;
+    setField(true);
+    delay(6);
+    uint8_t uid[10];
+    uint8_t uidLength = 0;
+    if (!nfcReader.pollTarget(uid, &uidLength, 250) || uidLength != 7 ||
+        memcmp(uid, expectedUid, 7) != 0) {
+      return false;
+    }
+    uint8_t cc[16];
+    if (!nfcReader.read(3, cc) || cc[0] != 0xE1) return false;
+    const uint16_t capacity = static_cast<uint16_t>(cc[2]) * 8;
+    if (capacity == 0 || capacity > 888) return false;
+    const uint16_t endPage = 4 + capacity / 4;
+    if (firstPage < 4 || firstPage + (length / 4) > endPage) return false;
+    for (size_t offset = 0; offset < length; offset += 4) {
+      if (!nfcReader.write(static_cast<uint8_t>(firstPage + offset / 4),
+                           data + offset)) {
+        return false;
+      }
+    }
     return true;
   }
-
-  bool write(uint8_t page, const uint8_t data[4]) override {
-    const uint8_t command[] = {kInDataExchange, kTagNumber, kTagWrite, page,
-                               data[0], data[1], data[2], data[3]};
-    uint8_t response[1];
-    return exchange(command, sizeof(command), response, sizeof(response));
+  void forgetConfig() override { spotConfig.forgetInMemory(); }
+  void restart() override {
+    Serial.flush();
+    ESP.restart();
   }
-
- private:
-  static constexpr uint8_t kInDataExchange = 0x40;
-  static constexpr uint8_t kTagNumber = 1;  // readPassiveTargetID selects one tag
-  static constexpr uint8_t kTagRead = 0x30;
-  static constexpr uint8_t kTagWrite = 0xA2;
-
-  bool exchange(const uint8_t* command, uint8_t commandLength,
-                uint8_t* response, uint8_t responseLength) {
-    if (pn532I2c.writeCommand(command, commandLength) != 0) return false;
-    const int16_t received = pn532I2c.readResponse(response, responseLength, 1000);
-    return received == responseLength && (response[0] & 0x3F) == 0;
-  }
+  void say(const char* line) override { CombiSerial.println(line); }
 };
 
-Pn532TagPages tagPages;
-SpotWriter    spotWriter;
+TestRigReader testRigReader;
+TestRig testRig(nfcReader, testRigReader);
+TagPages& wandPages = testRig;
+#else
+TagPages& wandPages = nfcReader;
+#endif
 
-bool unstickI2cBusIfNeeded() {
-  pinMode(kI2cSdaPin, INPUT_PULLUP);
-  pinMode(kI2cSclPin, INPUT_PULLUP);
-  delayMicroseconds(10);
-  if (digitalRead(kI2cSdaPin)) return false;
+// ─── Serial / BLE Command Host ──────────────────────────────────────────────
 
-  CombiSerial.println("SDA held low - clocking SCL to release stuck slave...");
-  pinMode(kI2cSclPin, OUTPUT);
-  for (uint8_t i = 0; i < 9; i++) {
-    digitalWrite(kI2cSclPin, LOW);
-    delayMicroseconds(10);
-    digitalWrite(kI2cSclPin, HIGH);
-    delayMicroseconds(10);
-    if (digitalRead(kI2cSdaPin)) break;
+class BoxCommandHost : public SpotCommandHost {
+ public:
+  bool persistConfig(bool changed) override {
+    return eepromStore.save(spotConfig, changed);
   }
+  void onConfigSaved(uint16_t year, uint8_t spotId) override {
+    feedback.onConfigSaved(year, spotId);
+  }
+  void say(const char* line) override { CombiSerial.println(line); }
+#ifdef HUNT_TEST_RIG
+  bool handleExtraCommand(const char* cmd, size_t len) override {
+    return testRig.handleCommand(cmd, len);
+  }
+#endif
+};
 
-  pinMode(kI2cSdaPin, OUTPUT);
-  digitalWrite(kI2cSdaPin, LOW);
-  delayMicroseconds(10);
-  digitalWrite(kI2cSdaPin, HIGH);
-  delayMicroseconds(10);
+BoxCommandHost commandHost;
+SpotCommandHandler commandHandler(spotConfig, commandHost);
 
-  pinMode(kI2cSdaPin, INPUT_PULLUP);
-  pinMode(kI2cSclPin, INPUT_PULLUP);
-  delayMicroseconds(10);
-  return true;
+// ─── UID Debounce & Logging Helpers ─────────────────────────────────────────
+
+bool sameUid(const uint8_t* uid, uint8_t uidLength) {
+  return uidLength == lastUidLength && memcmp(uid, lastUid, uidLength) == 0;
 }
 
-void drainPn532IfReady() {
-  for (uint8_t attempt = 0; attempt < 5; attempt++) {
-    Wire.requestFrom(kPn532I2cAddress, (uint8_t)1);
-    if (!Wire.available()) break;
-    uint8_t status = Wire.read();
-    if (!(status & 0x01)) break;
-
-    CombiSerial.println("PN532 has buffered response - draining...");
-    Wire.requestFrom(kPn532I2cAddress, (uint8_t)32);
-    while (Wire.available()) Wire.read();
-    delay(50);
-  }
+void rememberUid(const uint8_t* uid, uint8_t uidLength) {
+  const uint8_t copyLen =
+      uidLength < sizeof(lastUid) ? uidLength : sizeof(lastUid);
+  memcpy(lastUid, uid, copyLen);
+  lastUidLength = copyLen;
+  lastSeenAt = millis();
 }
 
-void configurePn532(uint32_t versionData) {
+void logPn532Init() {
+  if (nfcReader.busRecovered()) {
+    CombiSerial.println("I2C bus recovered.");
+  }
+  const uint32_t ver = nfcReader.firmwareVersion();
   CombiSerial.print("PN532 FW: PN5");
-  CombiSerial.print((unsigned long)((versionData >> 24) & 0xFF), HEX);
+  CombiSerial.print(static_cast<unsigned long>((ver >> 24) & 0xFF), HEX);
   CombiSerial.print(" v");
-  CombiSerial.print((unsigned long)((versionData >> 16) & 0xFF), DEC);
+  CombiSerial.print(static_cast<unsigned long>((ver >> 16) & 0xFF), DEC);
   CombiSerial.print(".");
-  CombiSerial.println((unsigned long)((versionData >> 8) & 0xFF), DEC);
+  CombiSerial.println(static_cast<unsigned long>((ver >> 8) & 0xFF), DEC);
 
-  pn532.setPassiveActivationRetries(kPassiveActivationRetries);
-  pn532.SAMConfig();
-
-  if (pn532.setRFField(0x00, 0x01)) {
-    CombiSerial.println("RF field enabled.");
-  } else {
+  if (!nfcReader.rfFieldEnabled()) {
     CombiSerial.println("WARNING: Failed to enable RF field.");
   }
-
-  uint32_t rfCfg     = pn532.readRegister(kCiuRfCfgRegister);
-  uint8_t  rfCfgByte = (uint8_t)(rfCfg & 0xFF);
-  uint8_t  boosted   = (uint8_t)((rfCfgByte & 0x8F) | 0x70);
-  if (pn532.writeRegister(kCiuRfCfgRegister, boosted)) {
+  if (nfcReader.rfGainBoosted()) {
     CombiSerial.print("RX gain boosted: 0x");
-    printHexByte(rfCfgByte);
+    CombiSerial.printHexByte(nfcReader.rfCfgBefore());
     CombiSerial.print(" -> 0x");
-    printHexByte(boosted);
+    CombiSerial.printHexByte(nfcReader.rfCfgAfter());
     CombiSerial.println();
   } else {
     CombiSerial.println("WARNING: Failed to boost RX gain.");
   }
-
   CombiSerial.println("Ready. Present NTAG216 tag.");
-  initialized = true;
-  lastHealthyAt = millis();
 }
 
-bool tryInitPn532() {
-  unstickI2cBusIfNeeded();
-  Wire.begin(kI2cSdaPin, kI2cSclPin);
-  drainPn532IfReady();
-
-  pn532.begin();
-  uint32_t versionData = pn532.getFirmwareVersion();
-  if (!versionData) return false;
-
-  configurePn532(versionData);
+bool tryInitReader() {
+#ifdef HUNT_TEST_RIG
+  if (!nfcReader.init(true)) return false;
+  // Until its first scan, a PN532 with its field off can still load the helper.
+  uint8_t uid[10];
+  uint8_t uidLength = 0;
+  nfcReader.pollTarget(uid, &uidLength, 50);
+  nfcReader.setField(testRig.wandPresent());
+#else
+  if (!nfcReader.init(true)) return false;
+#endif
+  logPn532Init();
+  lastHealthyAt = millis();
+  feedback.onReady(spotConfig.isConfigured());
   return true;
 }
 
-// ─── Spot Outcome ───────────────────────────────────────────────────────────
+// ─── Spot Outcome Reporting & Feedback Dispatch ─────────────────────────────
 
-// The one place that tells the visitor what happened. Lights and sound go here.
 void reportOutcome(SpotOutcome outcome) {
   switch (outcome) {
     case SpotOutcome::kCollected:
       CombiSerial.print("SUCCESS: spot ");
-      CombiSerial.print(spotId);
+      CombiSerial.print(spotConfig.spotId());
       CombiSerial.print(" written to year ");
-      CombiSerial.println(huntYear);
+      CombiSerial.println(spotConfig.huntYear());
       break;
     case SpotOutcome::kAlreadyCollected:
       CombiSerial.print("ALREADY COLLECTED: spot ");
-      CombiSerial.print(spotId);
+      CombiSerial.print(spotConfig.spotId());
       CombiSerial.print(" year ");
-      CombiSerial.println(huntYear);
+      CombiSerial.println(spotConfig.huntYear());
       break;
     case SpotOutcome::kTryAgain:
       CombiSerial.println("TRY AGAIN: hold the wand still until it is done.");
       break;
     case SpotOutcome::kNotSetUp:
-      CombiSerial.println("NOT SET UP: initialize this wand first. Nothing was written.");
+      CombiSerial.println(
+          "NOT SET UP: initialize this wand first. Nothing was written.");
       break;
     case SpotOutcome::kNoRoom:
-      CombiSerial.println("NO ROOM: the wand is full. Shorten Record 1. Nothing was written.");
+      CombiSerial.println(
+          "NO ROOM: the wand is full. Shorten Record 1. Nothing was written.");
       break;
   }
+  feedback.onOutcome(outcome);
+}
+
+void logTagUid(const uint8_t* uid, uint8_t uidLength) {
+  CombiSerial.print("Tag UID(");
+  CombiSerial.print(uidLength);
+  CombiSerial.print("): ");
+  CombiSerial.printUid(uid, uidLength);
+  CombiSerial.println();
 }
 
 void handleTag(const uint8_t* uid, uint8_t uidLength) {
@@ -201,50 +236,66 @@ void handleTag(const uint8_t* uid, uint8_t uidLength) {
     return;
   }
 
-  CombiSerial.println();
-  CombiSerial.print("Tag UID(");
-  CombiSerial.print(uidLength);
-  CombiSerial.print("): ");
-  printUid(uid, uidLength);
-  CombiSerial.println();
-
-  if (uidLength != 7) {
-    CombiSerial.println("Not NTAG21x/Ultralight (UID != 7 bytes), skipping write.");
-  } else if (!isConfigured()) {
-    CombiSerial.println("NOT CONFIGURED: set the hunt year and spot ID first. Nothing was written.");
-  } else {
-    const SpotOutcome outcome =
-        spotWriter.collect(tagPages, uid, uidLength, huntYear, spotId);
+  if (uidLength == 7 && spotConfig.isConfigured()) {
+    // Run the NFC transaction before printing/flushing USB serial so logging
+    // never adds latency before the wand can be lifted.
+    feedback.onWandDetected();
+    const SpotOutcome outcome = spotWriter.collect(
+        wandPages, uid, uidLength, spotConfig.huntYear(), spotConfig.spotId());
+    logTagUid(uid, uidLength);
     reportOutcome(outcome);
     if (outcome == SpotOutcome::kTryAgain) return;
+    rememberUid(uid, uidLength);
+    return;
+  }
+
+  logTagUid(uid, uidLength);
+  if (uidLength != 7) {
+    CombiSerial.println(
+        "Not NTAG21x/Ultralight (UID != 7 bytes), skipping write.");
+    feedback.onUnsupportedTag();
+  } else {
+    CombiSerial.println(
+        "NOT CONFIGURED: set the hunt year and spot ID first. Nothing was written.");
+    feedback.onUnconfiguredTap();
   }
   rememberUid(uid, uidLength);
 }
 
-// ─── Setup ──────────────────────────────────────────────────────────────────
+// ─── Setup & Loop ───────────────────────────────────────────────────────────
 
 void setup() {
   CombiSerial.begin(115200);
   delay(200);
 
-  pinMode(kLedPin, OUTPUT);
-  digitalWrite(kLedPin, kLedOff);
   pinMode(kButtonPin, INPUT_PULLUP);
 
-  initBLE();
+  // Register audio/visual feedback sinks here (e.g. RGB LED, piezo buzzer).
+  statusLed.begin();
+  feedback.add(&statusLed);
+  feedback.onBoot();
 
-  loadConfig();
+  CombiSerial.initBLE("NFC Config");
+
+  if (eepromStore.load(spotConfig)) {
+    CombiSerial.println("Config loaded from EEPROM.");
+  } else {
+    CombiSerial.println("No saved configuration.");
+  }
 
   CombiSerial.println();
   CombiSerial.println("PN532 spot writer (C3 Mini, I2C + BLE)");
+#ifdef HUNT_TEST_RIG
+  CombiSerial.println("TEST BUILD - DO NOT USE AT AN EVENT");
+#endif
   CombiSerial.print("Interface: I2C SDA=");
   CombiSerial.print(kI2cSdaPin);
   CombiSerial.print(" SCL=");
   CombiSerial.println(kI2cSclPin);
   CombiSerial.print("Configured spotId=");
-  CombiSerial.print(spotId);
+  CombiSerial.print(spotConfig.spotId());
   CombiSerial.print(" huntYear=");
-  CombiSerial.println(huntYear);
+  CombiSerial.println(spotConfig.huntYear());
   CombiSerial.println("Hold button 9 to enable BLE");
 
   CombiSerial.print("Settling ");
@@ -252,49 +303,57 @@ void setup() {
   CombiSerial.println(" ms...");
   delay(kPn532BootDelayMs);
 
-  if (!tryInitPn532()) {
+  if (!tryInitReader()) {
     CombiSerial.println("PN532 not detected. Will retry every 2 s.");
     lastRetryAt = millis();
-    digitalWrite(kLedPin, kLedOn);
+    feedback.onReaderFault();
   }
 }
 
-// ─── Loop ───────────────────────────────────────────────────────────────────
-
 void loop() {
-  tickBLE(kButtonPin);
-  handleSerialInput();
+  const uint32_t now = millis();
+  CombiSerial.tickBLE(kButtonPin, feedback);
+  CombiSerial.pollLines(
+      [](const char* line, size_t len) { commandHandler.handleLine(line, len); },
+      []() { CombiSerial.println("ERROR: line too long"); });
+  feedback.tick(now);
 
-  if (!initialized) {
-    const uint32_t now = millis();
+  if (!nfcReader.isReady()) {
     if (now - lastRetryAt >= kRetryIntervalMs) {
       lastRetryAt = now;
-      if (!tryInitPn532()) {
+      if (!tryInitReader()) {
         CombiSerial.println("PN532 still not detected, retrying...");
-        digitalWrite(kLedPin, digitalRead(kLedPin) == kLedOn ? kLedOff : kLedOn);
-      } else {
-        digitalWrite(kLedPin, kLedOff);
       }
     }
-    delay(50);
+    delay(10);
     return;
   }
 
+#ifdef HUNT_TEST_RIG
+  if (!testRig.wandPresent()) {
+    delay(1);
+    return;
+  }
+#else
+  if (now - lastPollAt < kPollIntervalMs) {
+    delay(2);
+    return;
+  }
+  lastPollAt = now;
+#endif
+
   uint8_t uid[10];  // The library copies whatever length the tag reports.
   uint8_t uidLength = 0;
-  if (pn532.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLength)) {
+  if (nfcReader.pollTarget(uid, &uidLength)) {
     lastHealthyAt = millis();
     handleTag(uid, uidLength);
   } else if (millis() - lastHealthyAt >= kHealthCheckIntervalMs) {
-    if (pn532.getFirmwareVersion()) {
+    if (nfcReader.checkHealth()) {
       lastHealthyAt = millis();
     } else {
       CombiSerial.println("PN532 lost. Will retry every 2 s.");
-      initialized = false;
       lastRetryAt = millis();
-      digitalWrite(kLedPin, kLedOn);
+      feedback.onReaderFault();
     }
   }
-
-  delay(kPollIntervalMs);
 }

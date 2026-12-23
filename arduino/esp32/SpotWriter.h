@@ -3,15 +3,31 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "WandNdefCodec.h"
 
 // Page access to the NFC Forum Type 2 tag currently in the field.
 class TagPages {
  public:
+  // 28 pages = 112 B, the largest FAST_READ that fits in ESP32's 128 B Wire
+  // buffer alongside PN532's 11-byte I2C frame overhead.
+  static constexpr uint8_t kMaxFastReadPages = 28;
+
   virtual ~TagPages() = default;
   // Reads four consecutive pages, as the Type 2 READ command does.
   virtual bool read(uint8_t firstPage, uint8_t out[16]) = 0;
+  // Reads between 1 and pageCount consecutive pages into `out` (at least
+  // pageCount * 4 bytes). Returns the number of pages read, or 0 on failure.
+  virtual uint8_t readRange(uint8_t firstPage, uint8_t pageCount,
+                            uint8_t* out) {
+    if (pageCount == 0) return 0;
+    uint8_t buf[16];
+    if (!read(firstPage, buf)) return 0;
+    const uint8_t pages = pageCount < 4 ? pageCount : 4;
+    memcpy(out, buf, static_cast<size_t>(pages) * 4);
+    return pages;
+  }
   // Returns true only when the tag acknowledged the write.
   virtual bool write(uint8_t page, const uint8_t data[4]) = 0;
 };
