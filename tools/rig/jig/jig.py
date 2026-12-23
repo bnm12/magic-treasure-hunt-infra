@@ -32,15 +32,16 @@ BOARD_GAP = 0.3  # free play on each side
 PCB_GAP = 0.15  # 0.3 was slightly loose in the fit test
 TOOTH_GAP = 0.2
 PITCH = 2.5  # one step
-D_MIN, D_MAX = 5.0, 30.0  # tag centre to the back of the reader board
+D_MIN, D_MAX = 0.75, 25.75  # tag centre to the back of the reader board
 
 # --- Structure ---
 FLOOR = 3.0
 RAIL_H = 5.0
-PLATE = 3.0  # plastic between the board and the tag, outside the open window
+BACK_PLATE = 2.0  # rear corner stops behind the board (front is open to get right up to the tag)
+REACH = 1.25  # how far the upper cradle overhangs past the foot above the tag bar
 POST = 8.0
-OVERLAP = 4.0  # how far each post reaches behind the board
-PAD = 7.0  # height of the pads behind the board corners
+OVERLAP = 2.5  # narrow rear corner overlap so pins, switches, and components stay clear
+PAD = 6.0  # height of the rear corner pads
 WING_X = 44.0
 WING_Y0 = 8.0
 TEETH = 9
@@ -52,6 +53,8 @@ AXIS_Z = CARD_Z + CARD_H / 2
 TAG_HALF = CARD_SLOT / 2 + 1.2
 FOOT_X = 38.0
 FOOT_Y = WING_Y0 + TEETH * PITCH
+BOARD_Y0 = -REACH  # local y of the back of the PCB (0.75 mm from tag centre at slot 0)
+BOARD_Y = BOARD_Y0  # no front plate: PCB back sits flush with the cradle front
 
 FONT = os.environ.get("JIG_FONT", r"C:\Windows\Fonts\arialbd.ttf")
 
@@ -110,8 +113,8 @@ def base():
             cuts += both(notch)
         # The front edge of a holder's wing points at the distance.
         top = FLOOR + RAIL_H - 0.6
-        for d in range(int(D_MIN), int(D_MAX) + 1, 5):
-            y = side * (d - PLATE + WING_Y0)
+        for d in range(5, int(D_MAX) + 1, 5):
+            y = side * (d - BOARD_Y + WING_Y0)
             cuts += both(box(BASE_X - 6, BASE_X + 1, y - 0.3, y + 0.3, top, top + 1))
             if d % 10 == 0:
                 for x in (BASE_X - 3, -(BASE_X - 3)):
@@ -132,24 +135,53 @@ def holder(name):
     top = shelf + board["h"]
     inner = half - OVERLAP
     outer = half + POST
-    front = PLATE + PCB_T + PCB_GAP
+    back_y0 = BOARD_Y + PCB_T + PCB_GAP
+    back_y1 = back_y0 + BACK_PLATE
+    ramp_z = RAIL_H + REACH  # 45-degree step forward above the base's card bar
     parts = [
         box(-FOOT_X, FOOT_X, 0, FOOT_Y, 0, RAIL_H),
         box(-WING_X, WING_X, WING_Y0, FOOT_Y, 0, RAIL_H),
-        box(-outer, outer, 0, front + 1.5, 0, shelf),
+        # Lower support block clears the tag bar; ramps forward at 45 deg above RAIL_H.
+        Part.Face(
+            Part.makePolygon(
+                [
+                    V(-outer, 0, 0),
+                    V(-outer, back_y1, 0),
+                    V(-outer, back_y1, shelf),
+                    V(-outer, BOARD_Y0, shelf),
+                    V(-outer, BOARD_Y0, ramp_z),
+                    V(-outer, 0, RAIL_H),
+                    V(-outer, 0, 0),
+                ]
+            )
+        ).extrude(V(2 * outer, 0, 0)),
     ]
     for n in range(TEETH):
         y = WING_Y0 + (n + 0.5) * PITCH
         tip = prism([(WING_X - 0.01, y - TOOTH, 0), (WING_X + TOOTH, y, 0), (WING_X - 0.01, y + TOOTH, 0)], (0, 0, RAIL_H))
         parts += both(tip)
-    parts += both(box(half, outer, 0, PLATE + PCB_T - 0.2, 0, top))
-    parts += both(box(inner, half, 0, PLATE, shelf, shelf + PAD))
+    # Side posts ramp forward at 45 deg above RAIL_H so they print without supports.
+    post = Part.Face(
+        Part.makePolygon(
+            [
+                V(half, 0, 0),
+                V(half, back_y1, 0),
+                V(half, back_y1, top),
+                V(half, BOARD_Y0, top),
+                V(half, BOARD_Y0, ramp_z),
+                V(half, 0, RAIL_H),
+                V(half, 0, 0),
+            ]
+        )
+    ).extrude(V(POST, 0, 0))
+    parts += both(post)
+    # Back stops behind the board corners (front stays open so the PCB sits 0.75 mm from tag centre).
+    parts += both(box(inner, half, back_y0, back_y1, shelf, shelf + PAD))
     z = top - PAD
-    parts += both(prism([(half, 0, z - OVERLAP), (inner, 0, z), (inner, 0, top), (half, 0, top)], (0, PLATE, 0)))
-    parts += both(box(inner, half, front, front + 1.5, shelf, shelf + 2))  # lower lip
+    parts += both(prism([(half, back_y0, z - OVERLAP), (inner, back_y0, z), (inner, back_y0, top), (half, back_y0, top)], (0, BACK_PLATE, 0)))
     cuts = []
-    for z in (shelf + 9, top - 5):  # rubber band or cable tie
-        cuts += both(box(outer - 2, outer + 1, -1, 10, z, z + 4))
+    for z in (shelf + 9, top - 5):  # tape or rubber band notches
+        cuts += both(box(outer - 2, outer + 1, BOARD_Y0 - 1, back_y1 + 1, z, z + 4))
     cuts += both(box(5, 7.5, 18, 26, -1, RAIL_H + 1))  # cable tie for the wires
     cuts.append(label(name.upper(), 6, 0, 13, RAIL_H - 0.6, 1))
     return fuse(parts).cut(cuts).removeSplitter()
@@ -166,14 +198,14 @@ def blank():
 
 def fit_test(name):
     shelf = AXIS_Z - FLOOR - BOARDS[name]["antenna"]
-    piece = holder(name).common(box(-60, 60, -1, 30, shelf - 1.6, shelf + 8))
+    piece = holder(name).common(box(-60, 60, BOARD_Y0 - 1, 30, shelf - 1.6, shelf + 8))
     piece.translate(V(0, 0, 1.6 - shelf))
     return piece
 
 
 def place(shape, d, side):
     shape = shape.copy()
-    shape.translate(V(0, d - PLATE, FLOOR))
+    shape.translate(V(0, d - BOARD_Y, FLOOR))
     if side < 0:
         shape.rotate(V(0, 0, 0), V(0, 0, 1), 180)
     return shape

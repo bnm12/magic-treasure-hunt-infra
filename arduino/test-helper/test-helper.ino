@@ -6,6 +6,8 @@
 //
 // D1 Mini -> RC522:  D2 -> SDA/SS, D5 -> SCK, D7 -> MOSI, D6 -> MISO,
 //                    D1 -> RST, 3V3 -> 3.3V (never 5V), G -> GND
+// A v4 board is labelled with GPIO numbers instead: 4 -> SDA/SS, 14 -> SCK,
+//                    13 -> MOSI, 12 -> MISO, 5 -> RST
 //
 // Commands, one per line, each answered by one "OK ..." or "ERR ..." line:
 //   hello                       chip ID and reader version
@@ -32,13 +34,18 @@ class TagSession {
  public:
   TagSession() {
     reader.PCD_AntennaOn();
-    delay(6);  // The tag needs a moment of power before it answers.
+    delay(10);  // The tag needs a moment of power before it answers.
     for (uint8_t attempt = 0; attempt < 3 && !selected_; ++attempt) {
       uint8_t answer[2];
       uint8_t answerSize = sizeof(answer);
-      selected_ = reader.PICC_WakeupA(answer, &answerSize) == MFRC522::STATUS_OK &&
-                  reader.PICC_Select(&reader.uid) == MFRC522::STATUS_OK &&
-                  reader.uid.size == 7;
+      const bool answered =
+          reader.PICC_WakeupA(answer, &answerSize) == MFRC522::STATUS_OK;
+      heard_ = heard_ || answered;
+      if (!answered || reader.PICC_Select(&reader.uid) != MFRC522::STATUS_OK) {
+        continue;
+      }
+      wrongKind_ = reader.uid.size != 7;
+      selected_ = !wrongKind_;
     }
   }
   ~TagSession() {
@@ -46,6 +53,16 @@ class TagSession {
     delay(6);  // Let the tag lose power, so the next command starts fresh.
   }
   bool selected() const { return selected_; }
+
+  void printProblem() const {
+    if (wrongKind_) {
+      Serial.printf("ERR wrong kind of tag: UID has %u bytes, SAK %02x\n",
+                    reader.uid.size, reader.uid.sak);
+    } else {
+      Serial.println(heard_ ? "ERR tag answers but cannot be selected"
+                            : "ERR no tag");
+    }
+  }
 
   // Reads four pages.
   bool read(uint8_t page, uint8_t out[16]) {
@@ -67,6 +84,8 @@ class TagSession {
 
  private:
   bool selected_ = false;
+  bool heard_ = false;
+  bool wrongKind_ = false;
 };
 
 void printHex(const uint8_t* data, size_t length) {
@@ -104,7 +123,7 @@ void hello() {
 void printTagUid() {
   TagSession tag;
   if (!tag.selected()) {
-    Serial.println("ERR no tag");
+    tag.printProblem();
     return;
   }
   Serial.print("OK ");
@@ -116,7 +135,7 @@ void readTag() {
   static uint8_t data[888 + 16];
   TagSession tag;
   if (!tag.selected()) {
-    Serial.println("ERR no tag");
+    tag.printProblem();
     return;
   }
   const uint16_t capacity = tag.capacity();
@@ -154,7 +173,7 @@ void writeTag(const char* uidText, const char* pageText, const char* dataText) {
 
   TagSession tag;
   if (!tag.selected()) {
-    Serial.println("ERR no tag");
+    tag.printProblem();
     return;
   }
   if (memcmp(uid, reader.uid.uidByte, sizeof(uid)) != 0) {
@@ -218,6 +237,7 @@ void setup() {
   SPI.begin();
   reader.PCD_Init();
   reader.PCD_SetAntennaGain(MFRC522::RxGain_max);
+  reader.PCD_WriteRegister(MFRC522::CWGsPReg, 0x3F);  // Maximum TX driver conductance.
   reader.PCD_AntennaOff();
 }
 

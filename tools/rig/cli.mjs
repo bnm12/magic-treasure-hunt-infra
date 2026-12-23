@@ -66,7 +66,8 @@ async function check(rig) {
 async function registerTag(rig) {
   const { uid, memory, records } = await rig.readTag();
   const blank = records === null
-    ? memory.every((byte) => byte === 0)
+    // New tags hold an empty message: 03 00 FE.
+    ? memory.every((byte) => byte === 0) || (memory[0] === 0x03 && memory[1] === 0)
     : records.every((record) => record.recordType === "empty");
   console.log(`Tag ${uid}, ${memory.length} bytes`);
   if (!blank && !options.force) {

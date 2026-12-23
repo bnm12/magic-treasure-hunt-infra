@@ -56,37 +56,47 @@ async function findEsptool() {
   return path.join(tools, version, process.platform === "win32" ? "esptool.exe" : "esptool");
 }
 
-/** Reads the chip's own address. This restarts the board but changes nothing. */
-async function readMac(kind, portPath) {
+/** Reads the chip's own address. */
+async function readMac(kind, portPath, { restart = true } = {}) {
   const { stdout } = await execute(await findEsptool(), [
-    "--chip", KINDS[kind].chip, "--port", portPath, "read-mac",
+    "--chip", KINDS[kind].chip, "--port", portPath,
+    "--after", restart ? "hard-reset" : "no-reset", "read-mac",
   ]);
   const match = /MAC:\s+([0-9a-f:]{17})/i.exec(stdout);
   if (!match) throw new Error(`Could not identify the board on ${portPath}.`);
   return match[1].toLowerCase();
 }
 
-/** Finds and remembers the two test boards. `chosen` maps a kind to a port. */
+/**
+ * Finds and remembers the two test boards. `chosen` maps a kind to a port.
+ * One board that does not answer does not stop the other from being saved.
+ */
 export async function setUp(chosen) {
   const ports = await listPorts();
-  const boards = {};
+  let complete = true;
   for (const [kind, { label, usb }] of Object.entries(KINDS)) {
     const matches = chosen[kind]
       ? ports.filter((port) => port.path === chosen[kind])
       : ports.filter((port) => usb.includes(usbId(port)));
-    if (matches.length !== 1) {
-      const found = matches.map((port) => port.path).join(", ") || "none";
-      throw new Error(
-        `Expected one ${label} but found: ${found}. ` +
-          `Plug in only the test boards, or name the port with --${kind} COM5.`,
-      );
+    try {
+      if (matches.length !== 1) {
+        const found = matches.map((port) => port.path).join(", ") || "none";
+        throw new Error(
+          `Expected one but found: ${found}. ` +
+            `Plug in only the test boards, or name the port with --${kind} COM5.`,
+        );
+      }
+      const [port] = matches;
+      const mac = await readMac(kind, port.path);
+      const previous = fs.existsSync(configPath) ? loadConfig() : {};
+      saveConfig({ ...previous, [kind]: { usb: port.pnpId, mac } });
+      console.log(`${label}: ${port.path}, ${mac}`);
+    } catch (error) {
+      complete = false;
+      console.log(`${label}: not registered. ${error.stdout ?? ""}${error.message}`);
     }
-    const [port] = matches;
-    boards[kind] = { usb: port.pnpId, mac: await readMac(kind, port.path) };
-    console.log(`${label}: ${port.path}, ${boards[kind].mac}`);
   }
-  const previous = fs.existsSync(configPath) ? loadConfig() : {};
-  saveConfig({ ...previous, ...boards });
+  return complete;
 }
 
 /** Where a remembered board is plugged in now. */
@@ -120,11 +130,12 @@ export async function flash(kind, { testBuild = true } = {}) {
   if (compiled !== 0) throw new Error(`Building the ${label} firmware failed.`);
 
   const port = await portOf(kind);
-  const mac = await readMac(kind, port);
+  // Do not start the old program again: a broken one can block the USB port.
+  const mac = await readMac(kind, port, { restart: false });
   if (mac !== loadConfig()[kind].mac) {
     throw new Error(`${port} is ${mac}, not the registered ${label}. Nothing was flashed.`);
   }
-  await sleep(2000); // Reading the address restarts the board and its USB port.
+  await sleep(1000); // Give the port time to become free again.
   const uploaded = await run("arduino-cli", [
     "upload", "--fqbn", fqbn, "--port", await portOf(kind), "--input-dir", buildPath,
   ]);

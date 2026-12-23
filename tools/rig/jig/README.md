@@ -31,9 +31,9 @@ PLA, 0.4 mm nozzle, 0.20 mm layers, no supports. Print the parts in the orientat
 ## Put it together
 
 1. Stand each board on its holder's shelf with the flat back towards the tag and the parts, switches and pins facing out. The RC522 goes with its pin header at the top.
-2. Hold the top of each board with a rubber band or plastic cable tie in the side notches. Do not use metal.
+2. Hold each board against the rear corner stops with a strip of tape across the side posts (or a rubber band/cable tie on slots further back). Do not use metal.
 3. Slide the card into the frame from above.
 4. Lower the holders into the base, one on each side. The front edge of the toothed part points at the distance in mm from the tag to the back of the board.
 5. Tie the wires to the two slots in the foot so they do not pull on the holder.
 
-Start at 15 mm on both sides and run `npm run rig -- check`. Lift a holder to move it. Each step is 2.5 mm, from 5 to 30 mm.
+Start at 10.75 mm on the PN532 and 0.75–3.25 mm on the RC522, then run `npm run rig -- check`. Lift a holder to move it. Each step is 2.5 mm, from 0.75 to 25.75 mm. (If you use an older base printed with a 5–30 mm scale, each mark sits 4.25 mm closer with these sleds.)
