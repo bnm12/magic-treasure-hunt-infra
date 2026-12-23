@@ -49,11 +49,12 @@ Each entry point, `main.ts` and `management.ts`, creates one shared NFC store wi
 
 ### Spot box firmware
 
-`arduino/esp32/` splits responsibilities into three layers:
+`arduino/esp32/` splits responsibilities into modular headers and portable C++ layers:
 
 - `WandNdefCodec.h` and `WandNdefCodec.cpp` hold the portable C++ NDEF parser, inspector, encoder, and spot write planner.
 - `SpotWriter.h` and `SpotWriter.cpp` hold the portable page-level write and interrupted-tap recovery logic.
-- `esp32.ino` and `HuntShared.h` hold PN532 I2C page access, EEPROM configuration storage, serial and Bluetooth command handling, and outcome logging in `reportOutcome`.
+- `SpotConfig.h`, `SpotCommandHandler.h`, `LineBuffer.h`, and `SpotFeedback.h` hold the portable configuration state, serial/BLE command router, line framing, and non-blocking audio/visual feedback hook interface (`SpotFeedback` / `SpotFeedbackMux`).
+- `Pn532Reader.h`, `CombiSerial.h`, `SpotEepromStore.h`, `StatusLedFeedback.h`, and `esp32.ino` hold PN532 I2C page access and bus recovery, USB-Serial + BLE transport, EEPROM storage, status LED feedback, and top-level loop wiring.
 
 ## Spot collection flow
 

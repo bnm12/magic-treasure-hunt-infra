@@ -23,6 +23,9 @@ class TestRigBoard {
   virtual bool readerReady() = 0;
   // Selects and reads the tag this many times and returns the successes.
   virtual uint32_t countReads(uint32_t attempts) = 0;
+  // Writes whole 4-byte pages to the matching 7-byte UID within user memory.
+  virtual bool writePages(const uint8_t uid[7], uint8_t firstPage,
+                          const uint8_t* data, size_t length) = 0;
   virtual void forgetConfig() = 0;
   virtual void restart() = 0;
   virtual void say(const char* line) = 0;
@@ -38,6 +41,11 @@ class TestRig : public TagPages {
 
   bool read(uint8_t firstPage, uint8_t out[16]) override {
     return present_ && pages_.read(firstPage, out);
+  }
+
+  uint8_t readRange(uint8_t firstPage, uint8_t pageCount,
+                    uint8_t* out) override {
+    return present_ ? pages_.readRange(firstPage, pageCount, out) : 0;
   }
 
   bool write(uint8_t page, const uint8_t data[4]) override {
@@ -95,6 +103,8 @@ class TestRig : public TagPages {
     } else if (is(command, commandLength, "forgetConfig")) {
       board_.forgetConfig();
       board_.say("TEST:OK forgetConfig");
+    } else if (commandLength > 6 && memcmp(command, "write ", 6) == 0) {
+      handleWrite(command + 6, commandLength - 6);
     } else if (is(command, commandLength, "restart")) {
       board_.say("TEST:OK restart");
       board_.restart();
@@ -115,6 +125,64 @@ class TestRig : public TagPages {
     return length > nameLength && memcmp(text, name, nameLength) == 0 &&
            parseStrictUint(text + nameLength, length - nameLength, low, high,
                            value);
+  }
+
+  static int hexNibble(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+  }
+
+  static size_t decodeHex(const char* text, size_t textLength, uint8_t* out,
+                          size_t capacity) {
+    if (textLength == 0 || (textLength % 2) != 0 || textLength / 2 > capacity) {
+      return 0;
+    }
+    for (size_t i = 0; i < textLength; i += 2) {
+      const int high = hexNibble(text[i]);
+      const int low = hexNibble(text[i + 1]);
+      if (high < 0 || low < 0) return 0;
+      out[i / 2] = static_cast<uint8_t>((high << 4) | low);
+    }
+    return textLength / 2;
+  }
+
+  void handleWrite(const char* args, size_t argsLength) {
+    // Format: <14-hex-uid> <page> <hex-data> (up to 32 bytes / 8 pages).
+    const char* firstSpace =
+        static_cast<const char*>(memchr(args, ' ', argsLength));
+    if (firstSpace == nullptr) {
+      board_.say("TEST:ERR usage");
+      return;
+    }
+    const size_t uidLen = static_cast<size_t>(firstSpace - args);
+    const char* rest = firstSpace + 1;
+    const size_t restLen = argsLength - uidLen - 1;
+    const char* secondSpace =
+        static_cast<const char*>(memchr(rest, ' ', restLen));
+    if (secondSpace == nullptr) {
+      board_.say("TEST:ERR usage");
+      return;
+    }
+    const size_t pageLen = static_cast<size_t>(secondSpace - rest);
+    const char* hexPtr = secondSpace + 1;
+    const size_t hexLen = restLen - pageLen - 1;
+
+    uint8_t uid[7];
+    uint32_t page = 0;
+    uint8_t data[32];
+    const size_t dataLen = decodeHex(hexPtr, hexLen, data, sizeof(data));
+    if (uidLen != 14 || decodeHex(args, uidLen, uid, sizeof(uid)) != 7 ||
+        !parseStrictUint(rest, pageLen, 4, 225, &page) || dataLen == 0 ||
+        (dataLen % 4) != 0) {
+      board_.say("TEST:ERR usage");
+      return;
+    }
+    const bool ok =
+        board_.writePages(uid, static_cast<uint8_t>(page), data, dataLen);
+    board_.setField(present_);
+    board_.say(ok ? "TEST:OK written" : "TEST:ERR write failed");
   }
 
   void lift() {

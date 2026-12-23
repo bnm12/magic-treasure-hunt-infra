@@ -6,6 +6,10 @@ namespace {
 
 constexpr uint8_t kCapabilityPage = 3;
 constexpr uint8_t kFirstUserPage = 4;
+// Read CC + 84 user bytes (pages 3..24) in the first FAST_READ so typical
+// 1- to 2-year wands load in a single RF exchange while staying inside
+// NTAG213's 36-page user area (pages 4..39).
+constexpr uint8_t kInitialReadPages = 22;
 constexpr uint8_t kNullTlv = 0x00;
 constexpr uint8_t kNdefTlv = 0x03;
 constexpr uint8_t kTerminatorTlv = 0xFE;
@@ -96,20 +100,41 @@ bool SpotWriter::isPartlyWritten() const {
 bool SpotWriter::readThrough(TagPages& tag, size_t length) {
   if (length > capacity_) return false;
   while (tagLength_ < length) {
+    const size_t remainingNeededPages = (length - tagLength_ + 3) / 4;
+    const size_t remainingCapacityPages = (capacity_ - tagLength_) / 4;
+    size_t wantPages = remainingNeededPages < 4 ? 4 : remainingNeededPages;
+    if (wantPages > TagPages::kMaxFastReadPages) {
+      wantPages = TagPages::kMaxFastReadPages;
+    }
+    if (wantPages > remainingCapacityPages) {
+      wantPages = remainingCapacityPages;
+    }
+    if (wantPages == 0) return false;
     const uint8_t page = static_cast<uint8_t>(kFirstUserPage + tagLength_ / 4);
-    if (!tag.read(page, tag_ + tagLength_)) return false;
-    tagLength_ += 16;
+    const uint8_t gotPages =
+        tag.readRange(page, static_cast<uint8_t>(wantPages), tag_ + tagLength_);
+    if (gotPages == 0) return false;
+    tagLength_ += static_cast<size_t>(gotPages) * 4;
     if (tagLength_ > capacity_) tagLength_ = capacity_;
   }
   return true;
 }
 
 SpotWriter::ReadResult SpotWriter::readMessage(TagPages& tag) {
-  uint8_t capability[16];
-  if (!tag.read(kCapabilityPage, capability)) return ReadResult::kFailed;
+  uint8_t initial[kInitialReadPages * 4];
+  const uint8_t pagesRead =
+      tag.readRange(kCapabilityPage, kInitialReadPages, initial);
+  if (pagesRead == 0) return ReadResult::kFailed;
   tagLength_ = 0;
-  capacity_ = static_cast<size_t>(capability[2]) * 8;
-  if (capacity_ > kMaxBytes) return ReadResult::kNoMessage;
+  if (initial[0] != 0xE1) return ReadResult::kNoMessage;
+  capacity_ = static_cast<size_t>(initial[2]) * 8;
+  if (capacity_ == 0 || capacity_ > kMaxBytes) return ReadResult::kNoMessage;
+  // Page 3 is the capability container; remaining pages are user pages 4..
+  const size_t availableUserBytes = static_cast<size_t>(pagesRead - 1) * 4;
+  const size_t initialBytes =
+      capacity_ < availableUserBytes ? capacity_ : availableUserBytes;
+  memcpy(tag_, initial + 4, initialBytes);
+  tagLength_ = initialBytes;
 
   size_t offset = 0;
   while (offset < capacity_) {
@@ -175,13 +200,35 @@ bool SpotWriter::buildImage(const uint8_t* message, size_t messageLength) {
 
 bool SpotWriter::writeImage(TagPages& tag) {
   if (!readThrough(tag, imageLength_)) return false;
+  size_t firstChanged = imageLength_;
+  size_t lastChanged = 0;
   for (size_t offset = imageLength_; offset > 0;) {
     offset -= 4;
     if (memcmp(tag_ + offset, image_ + offset, 4) == 0) continue;
     const uint8_t page = static_cast<uint8_t>(kFirstUserPage + offset / 4);
     if (!tag.write(page, image_ + offset)) return false;
+    if (offset < firstChanged) firstChanged = offset;
+    if (offset > lastChanged) lastChanged = offset;
   }
-  tagLength_ = 0;
-  return readThrough(tag, imageLength_) &&
-         memcmp(tag_, image_, imageLength_) == 0;
+  if (firstChanged == imageLength_) return true;
+
+  // Verify every page we wrote by re-reading only the changed page span.
+  // Pages outside [firstChanged, lastChanged] were already confirmed equal
+  // to image_ in tag_ right before the write loop.
+  uint8_t verify[TagPages::kMaxFastReadPages * 4];
+  for (size_t offset = firstChanged; offset <= lastChanged;) {
+    const size_t spanPages = (lastChanged - offset) / 4 + 1;
+    const size_t wantPages = spanPages > TagPages::kMaxFastReadPages
+                                 ? TagPages::kMaxFastReadPages
+                                 : spanPages;
+    const uint8_t page = static_cast<uint8_t>(kFirstUserPage + offset / 4);
+    const uint8_t gotPages =
+        tag.readRange(page, static_cast<uint8_t>(wantPages), verify);
+    if (gotPages == 0) return false;
+    const size_t gotBytes = static_cast<size_t>(gotPages) * 4;
+    if (memcmp(verify, image_ + offset, gotBytes) != 0) return false;
+    memcpy(tag_ + offset, verify, gotBytes);
+    offset += gotBytes;
+  }
+  return true;
 }

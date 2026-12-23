@@ -10,7 +10,8 @@ const OUTCOMES = {
   "NOT CONFIGURED": "not configured",
 };
 const OUTCOME_LINE = new RegExp(`^(${Object.keys(OUTCOMES).join("|")}):`);
-const WRITE_BYTES = 64;
+const HELPER_WRITE_BYTES = 64;
+const BOX_WRITE_BYTES = 32;
 
 function sameBytes(left, right) {
   return Buffer.compare(Buffer.from(left), Buffer.from(right)) === 0;
@@ -23,6 +24,7 @@ export class Rig {
     this.helper = helper;
     this.settleMs = settleMs;
     this.tagUid = tagUid;
+    this.writeViaBox = false;
   }
 
   async connect() {
@@ -120,6 +122,21 @@ export class Rig {
     return { uid: match[1], memory, records: decodeTag(memory) };
   }
 
+  async writeChunkViaBox(firstPage, bytes) {
+    const hex = Buffer.from(bytes).toString("hex");
+    for (let attempt = 1; ; attempt += 1) {
+      const answer = await this.box.ask(
+        `test:write ${this.tagUid} ${firstPage} ${hex}`,
+        /^TEST:(OK|ERR) ?(.*)/,
+        5000,
+      );
+      if (answer[1] === "OK") return;
+      if (attempt === 3) {
+        throw new Error(`The spot box could not prepare the tag (${answer[0]}).`);
+      }
+    }
+  }
+
   /** Makes the tag hold exactly these bytes, followed by zeros. */
   async writeTag(bytes) {
     const before = await this.readTag();
@@ -133,12 +150,32 @@ export class Rig {
     }
     const target = new Uint8Array(before.memory.length);
     target.set(bytes);
-    for (let start = 0; start < target.length; start += WRITE_BYTES) {
-      const wanted = target.subarray(start, start + WRITE_BYTES);
-      if (sameBytes(wanted, before.memory.subarray(start, start + WRITE_BYTES))) continue;
-      const hex = Buffer.from(wanted).toString("hex");
-      await this.askHelper(`write ${this.tagUid} ${4 + start / 4} ${hex}`, /^written/);
+
+    if (!this.writeViaBox) {
+      try {
+        for (let start = 0; start < target.length; start += HELPER_WRITE_BYTES) {
+          const wanted = target.subarray(start, start + HELPER_WRITE_BYTES);
+          if (sameBytes(wanted, before.memory.subarray(start, start + HELPER_WRITE_BYTES))) continue;
+          const hex = Buffer.from(wanted).toString("hex");
+          await this.askHelper(`write ${this.tagUid} ${4 + start / 4} ${hex}`, /^written/);
+        }
+      } catch {
+        // Weak RC522 modules can read reliably but fail EEPROM writes; fall back
+        // to preparing the tag via the box's PN532 while still verifying reads on
+        // the independent RC522.
+        this.writeViaBox = true;
+      }
     }
+
+    if (this.writeViaBox) {
+      for (let start = 0; start < target.length; start += BOX_WRITE_BYTES) {
+        const wanted = target.subarray(start, start + BOX_WRITE_BYTES);
+        if (sameBytes(wanted, before.memory.subarray(start, start + BOX_WRITE_BYTES))) continue;
+        await this.writeChunkViaBox(4 + start / 4, wanted);
+      }
+      await this.takeAway();
+    }
+
     const after = await this.readTag();
     if (!sameBytes(after.memory, target)) {
       throw new Error("The test helper could not prepare the tag.");

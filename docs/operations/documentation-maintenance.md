@@ -32,6 +32,6 @@ Every fact has one canonical home. Update that document when code, contracts, or
 Before finishing a documentation change:
 
 1. Check every relative link and anchor from the file that contains it.
-2. Check every UI label against `website/src/locales/` and Vue components, and every spot box message against `arduino/esp32/esp32.ino` and `HuntShared.h`.
+2. Check every UI label against `website/src/locales/` and Vue components, and every spot box message against `arduino/esp32/esp32.ino`, `SpotCommandHandler.h`, and `CombiSerial.h`.
 3. Check every command against `package.json`.
 4. Confirm each fact lives in one canonical home and planned items stay marked as planned.

@@ -72,7 +72,7 @@ LOLIN C3 Mini GND    -> PN532 GND
 
 ### Libraries
 
-Install the `PN532` and `PN532_I2C` folders from [elechouse/PN532](https://github.com/elechouse/PN532) at commit `12663d9dc35e081277750f11fcbfc57e693b8768`, the revision CI compiles against. `Wire`, `EEPROM`, and the BLE headers come with the ESP32 Arduino core. The sketch uses `WandNdefCodec.*` and `SpotWriter.*` directly and needs no MFRC522 or legacy NDEF library.
+No third-party Arduino libraries are required for the spot box firmware. `Wire`, `EEPROM`, and the BLE headers come with the ESP32 Arduino core. `Pn532Reader.h` talks to the PN532 directly over I2C, and the sketch uses `WandNdefCodec.*` and `SpotWriter.*` directly with no external PN532, MFRC522, or NDEF library.
 
 ## Hardware verification checklist
 

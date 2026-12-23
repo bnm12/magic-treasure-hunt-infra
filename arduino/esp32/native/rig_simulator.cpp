@@ -55,6 +55,13 @@ class SimulatedBoard : public TestRigBoard {
   void setField(bool) override {}
   bool readerReady() override { return true; }
   uint32_t countReads(uint32_t attempts) override { return attempts; }
+  bool writePages(const uint8_t uid[7], uint8_t firstPage,
+                  const uint8_t* data, size_t length) override {
+    if (memcmp(uid, kUid, sizeof(kUid)) != 0) return false;
+    if (firstPage < 4 || firstPage * 4 + length > 16 + kCapacity) return false;
+    memcpy(tag.memory + firstPage * 4, data, length);
+    return true;
+  }
   void forgetConfig() override { spotId = huntYear = 0; }
   void restart() override {
     spotWriter = std::make_unique<SpotWriter>();

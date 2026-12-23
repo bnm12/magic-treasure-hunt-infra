@@ -75,21 +75,11 @@ jobs:
           arduino-cli core install esp32:esp32@3.3.7
           rm -rf ~/.arduino15/staging
 
-      - name: Checkout pinned Elechouse PN532 library
-        uses: actions/checkout@v4
-        with:
-          repository: elechouse/PN532
-          ref: 12663d9dc35e081277750f11fcbfc57e693b8768
-          path: .arduino-libs/elechouse-pn532
-          persist-credentials: false
-
       - name: Compile ESP32-C3 spot box firmware
         run: |
           arduino-cli compile \
             --fqbn esp32:esp32:lolin_c3_mini \
             --warnings default \
-            --library .arduino-libs/elechouse-pn532/PN532 \
-            --library .arduino-libs/elechouse-pn532/PN532_I2C \
             arduino/esp32
 
       - name: Compile the spot box test build
@@ -98,8 +88,6 @@ jobs:
             --fqbn esp32:esp32:lolin_c3_mini \
             --warnings default \
             --build-property compiler.cpp.extra_flags=-DHUNT_TEST_RIG \
-            --library .arduino-libs/elechouse-pn532/PN532 \
-            --library .arduino-libs/elechouse-pn532/PN532_I2C \
             arduino/esp32
 
   compile-test-helper:
