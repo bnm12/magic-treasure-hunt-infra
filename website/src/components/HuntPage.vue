@@ -1,10 +1,15 @@
 <template>
   <div>
-    <WandInfo v-if="showScannedView" :metadata="wandMetadata" />
+    <WandInfo
+      v-if="showScannedView"
+      :metadata="wandMetadata"
+      :circle="answeredCircle"
+    />
 
     <template v-if="showScannedView && wandYears.length > 0">
       <YearSelector
         v-if="wandYears.length > 1"
+        :class="{ 'after-name': answeredCircle }"
         :model-value="selectedYear"
         @update:model-value="emit('update:selectedYear', $event)"
         :years="wandYears"
@@ -12,6 +17,7 @@
       />
       <HuntView
         v-if="selectedHunt"
+        :class="{ 'after-name': answeredCircle }"
         :hunt="selectedHunt"
         :collected-ids="selectedCollectedIds"
       />
@@ -20,6 +26,7 @@
     <div v-else class="empty-state">
       <MagicScanCircle
         v-if="!showScannedView"
+        ref="scanCircleRef"
         :activated="scanRevealActive"
         :name="scanRevealActive ? wandMetadata?.name : undefined"
       >
@@ -42,17 +49,20 @@
 </template>
 
 <script setup lang="ts">
+import { shallowRef, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WandInfo from "./WandInfo.vue";
 import YearSelector from "./YearSelector.vue";
 import HuntView from "./HuntView.vue";
 import MagicScanCircle from "./MagicScanCircle.vue";
 import IconSeeking from "./icons/IconSeeking.vue";
+import { loadOwnerNameFont } from "../composables/useOwnerName";
 import type { HuntYear } from "../utils/huntCatalog";
+import type { CircleSnapshot } from "../utils/runeFlight";
 
 const { t } = useI18n();
 
-defineProps<{
+const props = defineProps<{
   isScanning: boolean;
   showScannedView: boolean;
   scanRevealActive: boolean;
@@ -67,9 +77,37 @@ defineProps<{
 const emit = defineEmits<{
   "update:selectedYear": [year: number];
 }>();
+
+const scanCircle = useTemplateRef("scanCircleRef");
+/** The circle as it was when the wand card took over, if it had answered. */
+const answeredCircle = shallowRef<CircleSnapshot | null>(null);
+
+watch(
+  () => props.scanRevealActive,
+  (active) => {
+    if (active && props.wandMetadata) {
+      void loadOwnerNameFont(props.wandMetadata.name);
+    }
+    // Runs before the page is redrawn, while the circle is still there.
+    answeredCircle.value =
+      !active && props.showScannedView
+        ? (scanCircle.value?.snapshot() ?? null)
+        : null;
+  },
+);
 </script>
 
 <style scoped>
+.after-name {
+  animation: after-name 700ms ease-out 900ms both;
+}
+
+@keyframes after-name {
+  from {
+    opacity: 0;
+  }
+}
+
 .empty-state {
   text-align: center;
   padding: 3rem 2rem;

@@ -22,6 +22,16 @@ export function validateOwnerName(rawName: string): OwnerNameValidation {
   return { ok: true, trimmed, bytes };
 }
 
+/** The browser loads the script font only once a name uses it. */
+export async function loadOwnerNameFont(name: string): Promise<void> {
+  if (!("fonts" in document)) return;
+  try {
+    await document.fonts.load('1rem "Magical"', name);
+  } catch {
+    // The fallback font still shows the name.
+  }
+}
+
 export interface OwnerNameFontPreset {
   max: number;
   min: number;

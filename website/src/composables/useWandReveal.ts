@@ -6,8 +6,8 @@ export interface WandRevealState {
   showScannedView: Ref<boolean>;
 }
 
-/** Length of the scan circle's answer. Ends just before the circle in MagicScanCircle.vue is gone. */
-export const WAND_REVEAL_MS = 1320;
+/** Length of the scan circle's answer: every rune in MagicScanCircle.vue is lit. */
+export const WAND_REVEAL_MS = 1150;
 
 function prefersReducedMotion(): boolean {
   return (

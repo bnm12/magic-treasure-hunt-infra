@@ -4,11 +4,13 @@
     :class="{
       'scan-circle--activated': activated,
       'scan-circle--settled': settled,
+      'scan-circle--emptied': emptied,
     }"
+    :style="{ '--clock': `${clock}ms` }"
     aria-hidden="true"
   >
     <div class="scan-circle__halo"></div>
-    <svg class="scan-circle__art" viewBox="-210 -210 420 420">
+    <svg ref="artRef" class="scan-circle__art" viewBox="-210 -210 420 420">
       <g class="scan-circle__geometry">
         <path :d="STAR" />
         <circle r="168" />
@@ -51,17 +53,24 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
+import type { CircleSnapshot } from "../utils/runeFlight";
 import { runeCircle, runePath } from "../utils/runes";
 
 const props = defineProps<{
-  /** The wand has answered: light the runes, then draw the circle together. */
+  /** The wand has answered: light the runes. */
   activated?: boolean;
   /** Written around the circle in runes. */
   name?: string;
   /** A quiet backdrop without a core, opening once. */
   settled?: boolean;
+  /** The outer runes have just flown off; they grow back quietly. */
+  emptied?: boolean;
 }>();
+
+const artRef = ref<SVGSVGElement | null>(null);
+/* Every circle turns by the same clock, so one can take over from another. */
+const clock = -Math.round(performance.now());
 
 const IDLE_WORD = "tryllestavsprojekt";
 const NODE_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
@@ -83,12 +92,41 @@ function placeRunes(
   }));
 }
 
-const outerRunes = computed(() =>
-  placeRunes(runeCircle(props.name ?? IDLE_WORD, IDLE_WORD, 24, 40), 186, 1.25),
+const outerSlots = computed(() =>
+  runeCircle(props.name ?? IDLE_WORD, IDLE_WORD, 24, 40),
 );
+const outerRunes = computed(() => placeRunes(outerSlots.value, 186, 1.25));
 const innerRunes = computed(() =>
   placeRunes(runeCircle(props.name ?? IDLE_WORD, IDLE_WORD, 18, 38), 85, 0.72),
 );
+
+/** Where the circle and its outer runes are on screen right now. */
+function snapshot(): CircleSnapshot | null {
+  const art = artRef.value;
+  const matrix = art?.getScreenCTM();
+  if (!art || !matrix) return null;
+  const wordLength = outerSlots.value.indexOf(null);
+  const elements = art.querySelectorAll<SVGPathElement>(".scan-circle__rune");
+  return {
+    x: matrix.e,
+    y: matrix.f,
+    size: 420 * matrix.a,
+    wordLength,
+    runes: [...elements].map((element, i) => {
+      const { a, b, c, d, e, f } = element.getScreenCTM() ?? matrix;
+      return {
+        d: outerRunes.value[i].d,
+        letter: outerSlots.value[i] ? i % (wordLength + 1) : null,
+        x: a * 4 + c * 8 + e,
+        y: b * 4 + d * 8 + f,
+        angle: (Math.atan2(b, a) * 180) / Math.PI,
+        scale: Math.hypot(a, b),
+      };
+    }),
+  };
+}
+
+defineExpose({ snapshot });
 </script>
 
 <style scoped>
@@ -140,13 +178,13 @@ const innerRunes = computed(() =>
 .scan-circle__band--outer {
   stroke-width: 1.5;
   opacity: 0.62;
-  animation: band-turn 140s linear infinite;
+  animation: band-turn 140s linear var(--clock) infinite;
 }
 
 .scan-circle__band--inner {
   stroke-width: 1.4;
   opacity: 0.4;
-  animation: band-turn 100s linear infinite reverse;
+  animation: band-turn 100s linear var(--clock) infinite reverse;
 }
 
 .scan-circle__nodes {
@@ -172,15 +210,16 @@ const innerRunes = computed(() =>
 }
 
 :slotted(.scan-circle__icon) {
-  font-size: 3rem;
-  color: var(--accent);
+  --wand-wood: var(--wood);
+  font-size: min(7.25rem, 26vw);
+  color: var(--accent-bright);
   filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.3));
   animation: float 3s ease-in-out infinite;
 }
 
 /* ─── The wand answers ───
-   The name lights up rune by rune, then the circle draws itself together.
-   WAND_REVEAL_MS in useWandReveal.ts ends as the circle closes. */
+   Its star flares and the name lights up rune by rune. The runes then leave
+   the circle in RuneFlight.vue. */
 .scan-circle--activated .scan-circle__rune {
   animation: rune-light 420ms ease-out both;
   animation-delay: calc(var(--order) * 620ms);
@@ -190,21 +229,26 @@ const innerRunes = computed(() =>
   opacity: 1;
 }
 
-.scan-circle--activated .scan-circle__art {
-  animation: circle-gather 480ms cubic-bezier(0.6, 0, 0.8, 0.5) 940ms both;
-}
-
 .scan-circle--activated .scan-circle__halo {
-  animation: halo-gather 1400ms ease-in both;
+  animation: halo-swell 1150ms ease-out both;
 }
 
 .scan-circle--activated .scan-circle__core {
-  animation: core-yield 500ms ease-in 800ms both;
+  animation: core-yield 260ms ease-in 890ms both;
+}
+
+.scan-circle--activated :slotted(.scan-circle__icon) {
+  animation: wand-flare 900ms ease-out both;
 }
 
 /* ─── Backdrop ─── */
-.scan-circle--settled .scan-circle__art {
+.scan-circle--settled:not(.scan-circle--emptied) .scan-circle__art {
   animation: circle-open 1100ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.scan-circle--emptied .scan-circle__rune {
+  animation: rune-return 1600ms ease-out both;
+  animation-delay: calc(1500ms + var(--order) * 1200ms);
 }
 
 @keyframes halo-breathe {
@@ -252,40 +296,31 @@ const innerRunes = computed(() =>
   }
 }
 
-@keyframes circle-gather {
-  0% {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-  }
-  25% {
-    opacity: 1;
-    transform: scale(1.05) rotate(-6deg);
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
+@keyframes rune-return {
+  from {
     opacity: 0;
-    transform: scale(0.12) rotate(90deg);
   }
 }
 
-@keyframes halo-gather {
-  0% {
-    opacity: 0.8;
-    transform: scale(1);
-  }
-  60% {
+@keyframes halo-swell {
+  40% {
     opacity: 1;
-    transform: scale(1.12);
-  }
-  92% {
-    opacity: 1;
-    transform: scale(0.4);
+    transform: scale(1.1);
   }
   100% {
-    opacity: 0;
-    transform: scale(0.9);
+    opacity: 0.7;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes wand-flare {
+  35% {
+    transform: rotate(-9deg) scale(1.08);
+    filter: drop-shadow(0 0 18px rgba(var(--accent-rgb), 0.9));
+  }
+  100% {
+    transform: rotate(4deg) scale(1);
+    filter: drop-shadow(0 0 12px rgba(var(--accent-rgb), 0.7));
   }
 }
 

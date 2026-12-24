@@ -1,52 +1,60 @@
 <template>
   <Transition name="wand-appear">
-    <div v-if="metadata" class="wand-info-card glass-card">
-      <div class="name-circle">
-        <MagicScanCircle settled :name="metadata.name" />
-      </div>
-      <div class="ornament ornament-top-left" aria-hidden="true"></div>
-      <div class="ornament ornament-top-right" aria-hidden="true"></div>
-      <div class="ornament ornament-bottom-left" aria-hidden="true"></div>
-      <div class="ornament ornament-bottom-right" aria-hidden="true"></div>
-      <div class="sparkle-cascade" aria-hidden="true">
-        <span class="sp" style="--sx: -30px; --sy: -45px; --d: 0s"
-          >&#10022;</span
-        >
-        <span class="sp" style="--sx: 35px; --sy: -40px; --d: 0.12s"
-          >&#10038;</span
-        >
-        <span class="sp" style="--sx: -20px; --sy: -55px; --d: 0.25s"
-          >&#10047;</span
-        >
-        <span class="sp" style="--sx: 25px; --sy: -50px; --d: 0.08s"
-          >&#10022;</span
-        >
-        <span class="sp" style="--sx: -40px; --sy: -35px; --d: 0.2s"
-          >&#10038;</span
-        >
-        <span class="sp" style="--sx: 40px; --sy: -48px; --d: 0.16s"
-          >&#10047;</span
-        >
-      </div>
-      <div class="wand-details">
-        <div ref="ownerSectionRef" class="owner-section">
-          <p class="detail-label">{{ t('wand.owner') }}</p>
-          <p
-            ref="ownerNameRef"
-            class="owner-name"
-            :style="ownerNameStyle"
+    <div
+      v-if="metadata"
+      class="wand-info"
+      :class="{ 'wand-info--answered': circle }"
+    >
+      <div class="wand-info-card glass-card">
+        <div ref="nameCircleRef" class="name-circle">
+          <MagicScanCircle settled :emptied="!!circle" :name="metadata.name" />
+        </div>
+        <div class="ornament ornament-top-left" aria-hidden="true"></div>
+        <div class="ornament ornament-top-right" aria-hidden="true"></div>
+        <div class="ornament ornament-bottom-left" aria-hidden="true"></div>
+        <div class="ornament ornament-bottom-right" aria-hidden="true"></div>
+        <div class="sparkle-cascade" aria-hidden="true">
+          <span class="sp" style="--sx: -30px; --sy: -45px; --d: 0s"
+            >&#10022;</span
           >
-            <span ref="ownerNameTextRef" class="owner-name-text">
-              {{ metadata.name }}
-            </span>
-          </p>
+          <span class="sp" style="--sx: 35px; --sy: -40px; --d: 0.12s"
+            >&#10038;</span
+          >
+          <span class="sp" style="--sx: -20px; --sy: -55px; --d: 0.25s"
+            >&#10047;</span
+          >
+          <span class="sp" style="--sx: 25px; --sy: -50px; --d: 0.08s"
+            >&#10022;</span
+          >
+          <span class="sp" style="--sx: -40px; --sy: -35px; --d: 0.2s"
+            >&#10038;</span
+          >
+          <span class="sp" style="--sx: 40px; --sy: -48px; --d: 0.16s"
+            >&#10047;</span
+          >
         </div>
-        <div class="divider"></div>
-        <div class="year-section">
-          <p class="detail-label">{{ t('wand.crafted') }}</p>
-          <p class="year-value">{{ metadata.creationYear }}</p>
+        <div class="wand-details">
+          <div ref="ownerSectionRef" class="owner-section">
+            <p class="detail-label">{{ t('wand.owner') }}</p>
+            <p
+              ref="ownerNameRef"
+              class="owner-name"
+              :class="{ 'owner-name--awaiting': awaitingRunes }"
+              :style="ownerNameStyle"
+            >
+              <span ref="ownerNameTextRef" class="owner-name-text">
+                {{ metadata.name }}
+              </span>
+            </p>
+          </div>
+          <div class="divider"></div>
+          <div class="year-section">
+            <p class="detail-label">{{ t('wand.crafted') }}</p>
+            <p class="year-value">{{ metadata.creationYear }}</p>
+          </div>
         </div>
       </div>
+      <RuneFlight v-if="circle" ref="flightRef" :circle="circle" />
     </div>
   </Transition>
 </template>
@@ -63,9 +71,13 @@ import {
 import { useI18n } from "vue-i18n";
 import {
   computeFittedFontSizeRem,
+  loadOwnerNameFont,
   ownerNamePreset,
 } from "../composables/useOwnerName";
+import { FLIGHT_MS } from "../utils/runeFlight";
+import type { CircleSnapshot } from "../utils/runeFlight";
 import MagicScanCircle from "./MagicScanCircle.vue";
+import RuneFlight from "./RuneFlight.vue";
 
 const { t } = useI18n();
 
@@ -74,12 +86,17 @@ interface Props {
     name: string;
     creationYear: number;
   } | null;
+  /** The scan circle that just answered. Its runes fly here and become the name. */
+  circle?: CircleSnapshot | null;
 }
 
 const props = defineProps<Props>();
 const ownerSectionRef = ref<HTMLElement | null>(null);
 const ownerNameRef = ref<HTMLElement | null>(null);
 const ownerNameTextRef = ref<HTMLElement | null>(null);
+const nameCircleRef = ref<HTMLElement | null>(null);
+const flightRef = ref<InstanceType<typeof RuneFlight> | null>(null);
+const awaitingRunes = ref(!!props.circle);
 const INITIAL_FONT_SIZE_REM = 4.5;
 const fittedOwnerFontSize = ref(`${INITIAL_FONT_SIZE_REM}rem`);
 const fittedOwnerLetterSpacing = ref("0.015em");
@@ -88,14 +105,59 @@ let currentFontSizeRem = INITIAL_FONT_SIZE_REM;
 let lastObservedWidth = 0;
 let ownerResizeObserver: ResizeObserver | null = null;
 
-/** The browser loads the script font only once a name uses it. */
+/** Longest the runes wait for the script font before they fly anyway. */
+const FONT_PATIENCE_MS = 1200;
+
 async function loadOwnerFont() {
-  if (!("fonts" in document)) return;
-  try {
-    await document.fonts.load('1rem "Magical"', props.metadata?.name);
-  } catch {
-    // The fallback font still gets fitted.
+  await Promise.race([
+    loadOwnerNameFont(props.metadata?.name ?? ""),
+    new Promise((resolve) => setTimeout(resolve, FONT_PATIENCE_MS)),
+  ]);
+}
+
+/** Lets the scan circle glide from where it was to its place behind the name. */
+function glideCircle(from: CircleSnapshot) {
+  const frame = nameCircleRef.value;
+  const circle = frame?.firstElementChild;
+  if (!frame || !circle) return;
+  const box = frame.getBoundingClientRect();
+  const home = circle.getBoundingClientRect();
+  const dx = from.x - (home.left + home.width / 2);
+  const dy = from.y - (home.top + home.height / 2);
+  const reach = from.size / 2 + 8;
+  const inset = [
+    from.y - reach - box.top,
+    box.right - from.x - reach,
+    box.bottom - from.y - reach,
+    from.x - reach - box.left,
+  ].map((edge) => `${Math.min(0, edge)}px`);
+  const timing: KeyframeAnimationOptions = {
+    duration: FLIGHT_MS + 250,
+    easing: "cubic-bezier(0.6, 0, 0.2, 1)",
+  };
+  circle.animate(
+    [
+      { transform: `translate(${dx}px, ${dy}px) scale(${from.size / home.width})` },
+      { transform: "none" },
+    ],
+    timing,
+  );
+  frame.animate(
+    [
+      { clipPath: `inset(${inset.join(" ")} round 0px)`, opacity: 1 },
+      { clipPath: "inset(0px 0px 0px 0px round 16px)", opacity: 0.5 },
+    ],
+    timing,
+  );
+}
+
+function landRunes() {
+  const line = ownerNameRef.value;
+  const text = ownerNameTextRef.value?.firstChild;
+  if (awaitingRunes.value && line && text instanceof Text) {
+    flightRef.value?.fly(line, text);
   }
+  awaitingRunes.value = false;
 }
 
 function fitOwnerName() {
@@ -154,10 +216,12 @@ function handleWindowResize() {
 }
 
 onMounted(async () => {
+  if (props.circle) glideCircle(props.circle);
   await loadOwnerFont();
   await nextTick();
   lastObservedWidth = Math.round(ownerSectionRef.value?.clientWidth ?? 0);
   fitOwnerName();
+  landRunes();
 
   if (typeof ResizeObserver !== "undefined" && ownerSectionRef.value) {
     ownerResizeObserver = new ResizeObserver((entries) => {
@@ -179,6 +243,10 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.wand-info {
+  position: relative;
+}
+
 .wand-info-card {
   margin: 1rem;
   padding: 1.35rem 1.25rem 1rem;
@@ -314,12 +382,14 @@ onBeforeUnmount(() => {
 .name-circle {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
+  clip-path: inset(0px 0px 0px 0px round 16px);
   display: grid;
   place-items: center;
   opacity: 0.5;
-  mask: radial-gradient(ellipse at center, #0005 30%, #000 75%);
+}
+
+.name-circle :deep(.scan-circle__art) {
+  mask: radial-gradient(circle, #0005 25%, #000 65%);
 }
 
 .wand-details {
@@ -438,6 +508,47 @@ onBeforeUnmount(() => {
   animation-delay: var(--d, 0s);
   opacity: 0;
   filter: drop-shadow(0 0 4px rgba(212, 168, 67, 0.6));
+}
+
+/* ─── After a scan ───
+   The circle and its runes are already on screen, so the card settles in
+   around them instead of arriving as a block. */
+.wand-info--answered .wand-info-card {
+  animation: card-settle 700ms ease-out 250ms both;
+}
+
+.wand-info--answered .wand-info-card::after,
+.wand-info--answered .ornament,
+.wand-info--answered .detail-label,
+.wand-info--answered .divider,
+.wand-info--answered .year-value {
+  animation: fade-in 700ms ease-out 800ms both;
+}
+
+.wand-info--answered .owner-name {
+  animation: none;
+}
+
+.owner-name--awaiting {
+  opacity: 0;
+}
+
+.wand-info--answered .sp {
+  animation-delay: calc(var(--d, 0s) + 1.2s);
+}
+
+@keyframes card-settle {
+  from {
+    background-color: transparent;
+    border-color: transparent;
+    backdrop-filter: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Entrance transition */

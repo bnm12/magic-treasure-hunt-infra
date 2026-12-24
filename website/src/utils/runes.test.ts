@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DECORATIVE_LETTERS,
   runeCircle,
+  runeLandings,
   runeLetters,
   runePath,
 } from "./runes";
@@ -34,6 +35,23 @@ describe("runes", () => {
       expect(slots.length).toBeLessThanOrEqual(40);
       expect(slots.at(-1)).toBeNull();
     }
+  });
+
+  it("sends each rune to its own letter", () => {
+    expect(runeLandings("Bo", 2)).toEqual([0, 1]);
+    expect(runeLandings("Anne-Sofie 7", 9)).toEqual([0, 1, 2, 3, 5, 6, 7, 8, 9]);
+  });
+
+  it("agrees with runeLetters on how many runes a name has", () => {
+    for (const name of ["Zoé", "Zoe\u0301", "A\u030Ase", "Søren Å. 7", "Łukasz"]) {
+      expect(runeLandings(name, 99)).toHaveLength(runeLetters(name).length);
+    }
+  });
+
+  it("spreads borrowed runes over a name in another script", () => {
+    expect(runeLandings("小 明", 6)).toEqual([0, 0, 0, 2, 2, 2]);
+    expect(runeLandings("😀", 3)).toEqual([0, 0, 0]);
+    expect(runeLandings(" ", 3)).toEqual([]);
   });
 
   it("uses the fallback for names in other scripts", () => {

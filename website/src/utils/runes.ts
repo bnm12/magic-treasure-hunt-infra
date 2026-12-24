@@ -52,6 +52,30 @@ export function runeLetters(text: string): string[] {
   });
 }
 
+/**
+ * Where each of `runeCount` runes belongs in `text`, as string offsets.
+ *
+ * Runes written from the text land on their own letters. When the runes come
+ * from another word, because no letter of the text has a rune, they are spread
+ * evenly over it.
+ */
+export function runeLandings(text: string, runeCount: number): number[] {
+  const visible: number[] = [];
+  const written: number[] = [];
+  let offset = 0;
+  for (const char of text) {
+    if (/[^\s\p{M}]/u.test(char)) visible.push(offset);
+    if (runeLetters(char).length > 0) written.push(offset);
+    offset += char.length;
+  }
+  if (written.length > 0) return written.slice(0, runeCount);
+  if (visible.length === 0) return [];
+  return Array.from(
+    { length: runeCount },
+    (_, i) => visible[Math.floor((i / runeCount) * visible.length)],
+  );
+}
+
 export function runePath(letter: string): string {
   return RUNE_PATHS[letter] ?? "";
 }
