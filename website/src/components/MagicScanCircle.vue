@@ -73,7 +73,7 @@ const artRef = ref<SVGSVGElement | null>(null);
 /* Every circle turns by the same clock, so one can take over from another. */
 const clock = -Math.round(performance.now());
 
-const IDLE_WORD = "tryllestavsprojekt";
+const IDLE_WORD = "tryllespor";
 const NODE_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
 /* two squares, with their corners on the inner edge of the rune band */
 const STAR = "M0-168L168 0L0 168L-168 0ZM119-119V119H-119V-119Z";

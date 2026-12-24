@@ -24,6 +24,7 @@
           v-if="currentPage === 'hunt'"
           key="hunt"
           :hero-icon="IconSeeking"
+          hero-brand
           :hero-eyebrow="t('hunt.eyebrow')"
           :hero-title="t('hunt.title')"
           :hero-copy="t('hunt.copy')"

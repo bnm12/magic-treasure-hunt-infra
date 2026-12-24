@@ -1,5 +1,5 @@
 <template>
-  <header class="page-hero" :class="{ compact }">
+  <header class="page-hero" :class="{ compact, 'page-hero--brand': brand }">
     <component :is="icon" class="page-hero__icon" :class="{ still: noSpin }" aria-hidden="true" />
     <p class="page-hero__eyebrow">{{ eyebrow }}</p>
     <h1 class="page-hero__title">{{ title }}</h1>
@@ -22,6 +22,8 @@ defineProps<{
   title: string;
   copy?: string;
   compact?: boolean;
+  /** The title is the project's name: show it as a wordmark. */
+  brand?: boolean;
   noSpin?: boolean;
   showIndicator?: boolean;
   indicatorActive?: boolean;
@@ -71,6 +73,12 @@ defineProps<{
   font-size: 1.45rem;
   margin: 0.15rem 0 0.45rem;
   line-height: 1.15;
+}
+
+.page-hero--brand .page-hero__title {
+  font-size: 2.5rem;
+  line-height: 1.2;
+  margin-block: 0.1rem 0.35rem;
 }
 
 .page-hero__rule {

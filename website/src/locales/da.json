@@ -6,8 +6,8 @@
     "toybox": "Legetøjskasse"
   },
   "hunt": {
-    "eyebrow": "Tryllestavsprojekt",
-    "title": "Tryllestav-følgesvend",
+    "eyebrow": "Skattejagt med tryllestav",
+    "title": "Tryllespor",
     "copy": "Tryk din tryllestav mod et magisk sted for at samle det. Scan din tryllestav her for at se din fremgang og tips.",
     "empty_no_data": "Ingen jagdata fundet på din tryllestav endnu. Besøg et magisk sted!",
     "empty_scanning": "Hold din tryllestav tæt på for at begynde dit magiske eventyr!",
@@ -42,8 +42,8 @@
     "eyebrow": "Tryllestavs-værksted",
     "title": "Legetøjskasse",
     "copy": "Vælg, hvad din tryllestav gør, når den bliver scannet. Din fremgang i jagten bliver altid bevaret.",
-    "install_title": "Installer følgesvend",
-    "install_note": "Tilføj tryllestav-følgesvenden til din startskærm som en selvstændig app, når din browser understøtter installation.",
+    "install_title": "Installer Tryllespor",
+    "install_note": "Tilføj Tryllespor til din startskærm som en selvstændig app, når din browser understøtter installation.",
     "install_btn": "Installer app",
     "action_title": "Standard trykhandling",
     "action_note": "Vælg hvad tryllestaven gør ved et normalt NFC-tryk. Skattefremgang bevares altid ved skrivning.",
@@ -113,7 +113,7 @@
           "name": { "label": "Navn", "placeholder": "Luna Støv" },
           "phone": { "label": "Telefon", "placeholder": "+45 12 34 56 78" },
           "email": { "label": "E-mail", "placeholder": "luna@eksempel.dk" },
-          "organization": { "label": "Organisation", "placeholder": "Tryllestavsprojekt" },
+          "organization": { "label": "Organisation", "placeholder": "Tryllespor" },
           "url": { "label": "Hjemmeside", "placeholder": "https://eksempel.dk" },
           "note": { "label": "Note", "placeholder": "Kontaktperson hvis tryllestaven findes." }
         }

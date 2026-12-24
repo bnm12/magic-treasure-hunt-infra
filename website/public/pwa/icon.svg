@@ -20,9 +20,9 @@
       <path d="M2 16V0L7 5" transform="rotate(65.45) translate(0 -171) scale(2.2) translate(-4 -8)"/>
       <path d="M1 16V0L4 5L7 0V16" transform="rotate(81.82) translate(0 -171) scale(2.2) translate(-4 -8)"/>
       <path d="M1 0L7 8L1 16" transform="rotate(98.18) translate(0 -171) scale(2.2) translate(-4 -8)"/>
-      <path d="M5 16V0L1 4" transform="rotate(114.55) translate(0 -171) scale(2.2) translate(-4 -8)"/>
-      <path d="M1 16V0L7 4M1 5L7 9" transform="rotate(130.91) translate(0 -171) scale(2.2) translate(-4 -8)"/>
-      <path d="M1 16V0M1 6L7 1M1 11L7 6M6 12V13" transform="rotate(147.27) translate(0 -171) scale(2.2) translate(-4 -8)"/>
+      <path d="M1 0V16M1 0L4 4L7 1M1 16L4 12L7 15" transform="rotate(114.55) translate(0 -171) scale(2.2) translate(-4 -8)"/>
+      <path d="M5 16V0M5 3L1 6M5 8L1 11" transform="rotate(130.91) translate(0 -171) scale(2.2) translate(-4 -8)"/>
+      <path d="M1 16V0L7 4L1 8L7 16" transform="rotate(147.27) translate(0 -171) scale(2.2) translate(-4 -8)"/>
       <path d="M4 7V9" transform="rotate(163.64) translate(0 -171) scale(2.2) translate(-4 -8)"/>
       <path d="M5 16V0L1 4" transform="rotate(180.00) translate(0 -171) scale(2.2) translate(-4 -8)"/>
       <path d="M1 16V0L7 4L1 8L7 16" transform="rotate(196.36) translate(0 -171) scale(2.2) translate(-4 -8)"/>
@@ -31,9 +31,9 @@
       <path d="M2 16V0L7 5" transform="rotate(245.45) translate(0 -171) scale(2.2) translate(-4 -8)"/>
       <path d="M1 16V0L4 5L7 0V16" transform="rotate(261.82) translate(0 -171) scale(2.2) translate(-4 -8)"/>
       <path d="M1 0L7 8L1 16" transform="rotate(278.18) translate(0 -171) scale(2.2) translate(-4 -8)"/>
-      <path d="M5 16V0L1 4" transform="rotate(294.55) translate(0 -171) scale(2.2) translate(-4 -8)"/>
-      <path d="M1 16V0L7 4M1 5L7 9" transform="rotate(310.91) translate(0 -171) scale(2.2) translate(-4 -8)"/>
-      <path d="M1 16V0M1 6L7 1M1 11L7 6M6 12V13" transform="rotate(327.27) translate(0 -171) scale(2.2) translate(-4 -8)"/>
+      <path d="M1 0V16M1 0L4 4L7 1M1 16L4 12L7 15" transform="rotate(294.55) translate(0 -171) scale(2.2) translate(-4 -8)"/>
+      <path d="M5 16V0M5 3L1 6M5 8L1 11" transform="rotate(310.91) translate(0 -171) scale(2.2) translate(-4 -8)"/>
+      <path d="M1 16V0L7 4L1 8L7 16" transform="rotate(327.27) translate(0 -171) scale(2.2) translate(-4 -8)"/>
       <path d="M4 7V9" transform="rotate(343.64) translate(0 -171) scale(2.2) translate(-4 -8)"/>
     </g>
   </g>

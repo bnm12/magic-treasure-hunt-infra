@@ -10,6 +10,7 @@
         :title="heroTitle"
         :copy="heroCopy"
         :compact="heroCompact"
+        :brand="heroBrand"
         :no-spin="heroNoSpin"
         :show-indicator="heroShowIndicator"
         :indicator-active="heroIndicatorActive"
@@ -38,6 +39,7 @@ withDefaults(
     heroTitle?: string;
     heroCopy?: string;
     heroCompact?: boolean;
+    heroBrand?: boolean;
     heroNoSpin?: boolean;
     heroShowIndicator?: boolean;
     heroIndicatorActive?: boolean;
@@ -45,6 +47,7 @@ withDefaults(
   }>(),
   {
     heroCompact: false,
+    heroBrand: false,
     heroNoSpin: false,
     heroShowIndicator: false,
     heroIndicatorActive: false,
