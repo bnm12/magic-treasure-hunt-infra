@@ -4,6 +4,7 @@ Read the smallest canonical document that covers the task:
 
 - Project goals, current state, and planned work: [`docs/reference/project-overview-and-current-state.md`](docs/reference/project-overview-and-current-state.md)
 - Vision, wand hardware, and scanner support: [`docs/reference/vision-and-wand-hardware.md`](docs/reference/vision-and-wand-hardware.md)
+- Visual language, for any change or proposal that affects how the website, management app, icons, or README images look, move, or are worded: [`docs/reference/visual-language.md`](docs/reference/visual-language.md)
 - Wand wire contract: [`docs/reference/wand-nfc-data-contract.md`](docs/reference/wand-nfc-data-contract.md)
 - Architecture and module ownership: [`docs/reference/system-architecture-and-data-flows.md`](docs/reference/system-architecture-and-data-flows.md)
 - Build, firmware, and deployment: [`docs/operations/developer-build-and-deploy.md`](docs/operations/developer-build-and-deploy.md)
@@ -23,7 +24,7 @@ Read the smallest canonical document that covers the task:
 - `arduino/esp32/` contains the spot box firmware and its native C++ tests.
 - `arduino/test-helper/` contains the firmware for the test rig's second board.
 - `tools/rig/` contains the hardware test runner and its scenarios.
-- `docs/reference/` contains product, protocol, and architecture references.
+- `docs/reference/` contains product, visual, protocol, and architecture references.
 - `docs/operations/` contains build, event, and documentation guides.
 - `docs/adr/` records accepted hard-to-reverse decisions.
 
