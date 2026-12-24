@@ -20,6 +20,7 @@
         :class="{ 'after-name': answeredCircle }"
         :hunt="selectedHunt"
         :collected-ids="selectedCollectedIds"
+        :show-year="wandYears.length === 1"
       />
     </template>
 

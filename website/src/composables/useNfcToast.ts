@@ -15,11 +15,16 @@ export function useNfcToast(status: Ref<string>, durationMs = 3000) {
     }, durationMs);
   });
 
+  function dismissToast() {
+    clearTimeout(toastTimer);
+    nfcToastVisible.value = false;
+  }
+
   if (getCurrentScope()) {
     onScopeDispose(() => {
       clearTimeout(toastTimer);
     });
   }
 
-  return { nfcToastVisible };
+  return { nfcToastVisible, dismissToast };
 }

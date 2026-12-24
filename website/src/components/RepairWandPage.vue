@@ -1,6 +1,6 @@
 <template>
   <div class="repair-content glass-card">
-    <p class="note">{{ t("repair_page.instructions") }}</p>
+    <p v-if="!read" class="note">{{ t("repair_page.instructions") }}</p>
     <button
       type="button"
       class="counter wide-btn"
@@ -27,7 +27,7 @@
           class="nfc-input"
           type="text"
         />
-        <small class="byte-counter" :class="{ 'over-limit': isNameTooLong }">
+        <small v-if="ownerNameBytes > COUNTER_FROM_BYTES" class="byte-counter" :class="{ 'over-limit': isNameTooLong }">
           {{ t("init_page.owner_counter", { count: ownerNameBytes }) }}
         </small>
       </div>
@@ -105,6 +105,7 @@ import { useNfc } from "../composables/useNfc";
 import { useHuntData } from "../composables/useHuntData";
 import { NfcSessionError } from "../composables/nfcSession";
 import {
+  COUNTER_FROM_BYTES,
   MAX_OWNER_NAME_BYTES,
   ownerNameByteLength,
   validateOwnerName,

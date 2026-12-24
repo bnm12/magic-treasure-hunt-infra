@@ -8,9 +8,6 @@
       </p>
 
       <div v-if="!isConnected" class="connect-section">
-        <p class="instruction-text">
-          {{ t('configure_page.connect_instruction') }}
-        </p>
         <div class="connect-buttons">
           <button @click="connectSerial" class="counter primary-btn">
             {{ t('configure_page.connect_usb') }}
@@ -236,13 +233,6 @@ watch(receivedText, () => {
   font-size: 0.85rem;
   margin-bottom: 1rem;
   text-align: center;
-}
-
-.instruction-text {
-  color: var(--text);
-  margin-bottom: 2rem;
-  text-align: center;
-  line-height: 1.6;
 }
 
 .connect-buttons {

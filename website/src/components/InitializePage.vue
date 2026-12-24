@@ -13,7 +13,7 @@
           @keyup.enter="handleInitWand"
         />
         <div class="input-footer">
-          <small :class="{ 'over-limit': isOverLimit }">
+          <small v-if="wandNameBytes > COUNTER_FROM_BYTES" :class="{ 'over-limit': isOverLimit }">
             {{ t('init_page.owner_counter', { count: wandNameBytes }) }}
           </small>
           <button @click="clearName" class="clear-btn" v-if="wandName">
@@ -59,7 +59,7 @@
       </div>
 
       <div v-if="lastInitialized" class="success-message">
-        <span class="sparkle">✨</span>
+        <IconCheck class="success-icon" aria-hidden="true" />
         {{ t(keptProgress ? 'init_page.kept' : 'init_page.success', { name: lastInitialized }) }}
       </div>
     </div>
@@ -69,7 +69,7 @@
       <ul class="history-list">
         <li v-for="(name, index) in history" :key="index" class="history-item">
           <span class="history-name">{{ name }}</span>
-          <span class="history-check">✓</span>
+          <IconCheck class="history-check" aria-hidden="true" />
         </li>
       </ul>
     </div>
@@ -77,12 +77,14 @@
 </template>
 
 <script setup lang="ts">
+import IconCheck from "./icons/IconCheck.vue";
 import { ref, computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useNfc } from "../composables/useNfc";
 import { useHuntData } from "../composables/useHuntData";
 import { NfcSessionError } from "../composables/nfcSession";
 import {
+  COUNTER_FROM_BYTES,
   MAX_OWNER_NAME_BYTES,
   ownerNameByteLength,
   validateOwnerName,
@@ -194,8 +196,8 @@ onMounted(() => {
 
 .input-footer {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 1rem;
   margin-top: 0.25rem;
 }
 
@@ -238,15 +240,17 @@ onMounted(() => {
   padding: 1rem;
   background: rgba(34, 197, 94, 0.1);
   border: 1px solid rgba(34, 197, 94, 0.2);
-  border-radius: 12px;
+  border-radius: 6px;
   color: #4ade80;
   text-align: center;
   font-size: 0.9rem;
   animation: reveal-up 0.3s ease;
 }
 
-.sparkle {
-  margin-right: 0.5rem;
+.success-icon {
+  display: inline-block;
+  vertical-align: -0.15em;
+  margin-right: 0.4rem;
 }
 
 .history-section {

@@ -25,14 +25,12 @@
           key="hunt"
           :hero-icon="IconSeeking"
           hero-brand
+          :hero-quiet="scanRevealActive || showScannedView"
           :hero-eyebrow="t('hunt.eyebrow')"
           :hero-title="t('hunt.title')"
           :hero-copy="t('hunt.copy')"
-          :hero-show-indicator="true"
-          :hero-indicator-active="isScanning"
-          :hero-indicator-label="
-            isScanning ? t('nfc.indicator_active') : t('nfc.indicator_inactive')
-          "
+          :hero-show-indicator="!isScanning"
+          :hero-indicator-label="t('nfc.indicator_inactive')"
         >
           <HuntPage
             :is-scanning="isScanning"
@@ -72,7 +70,7 @@
         <PageLayout
           v-else-if="currentPage === 'toybox'"
           key="toybox"
-          :hero-icon="IconWandTweaker"
+          :hero-icon="IconToybox"
           :hero-eyebrow="t('toybox.eyebrow')"
           :hero-title="t('toybox.title')"
           :hero-copy="t('toybox.copy')"
@@ -105,7 +103,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useNfc } from "./composables/useNfc";
 import { useNfcToast } from "./composables/useNfcToast";
@@ -122,7 +120,7 @@ import ToyboxPanel from "./components/ToyboxPanel.vue";
 import IconHuntMap from "./components/icons/IconHuntMap.vue";
 import IconArchive from "./components/icons/IconArchive.vue";
 import IconSeeking from "./components/icons/IconSeeking.vue";
-import IconWandTweaker from "./components/icons/IconWandTweaker.vue";
+import IconToybox from "./components/icons/IconToybox.vue";
 import type { NavTab } from "./components/BottomNav.vue";
 import type { ToyRecordWriteRequest } from "./utils/toyboxRecord1";
 
@@ -190,10 +188,15 @@ const {
 const navTabs = computed<NavTab[]>(() => [
   { id: "hunt", label: t("nav.hunt"), icon: IconHuntMap },
   { id: "archive", label: t("nav.archive"), icon: IconArchive },
-  { id: "toybox", label: t("nav.toybox"), icon: IconWandTweaker },
+  { id: "toybox", label: t("nav.toybox"), icon: IconToybox },
 ]);
 
-const { nfcToastVisible } = useNfcToast(status);
+const { nfcToastVisible, dismissToast } = useNfcToast(status);
+
+// On the hunt page the circle or the nameplate already shows that the wand was read.
+watch([scanRevealActive, showScannedView], ([revealing, shown]) => {
+  if ((revealing || shown) && currentPage.value === "hunt") dismissToast();
+});
 
 function handleToyboxWrite(request: ToyRecordWriteRequest) {
   void writeRecord1(request);

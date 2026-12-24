@@ -20,7 +20,7 @@
         </svg>
         <div class="wand-details">
           <div ref="ownerSectionRef" class="owner-section">
-            <p class="detail-label">{{ t('wand.owner') }}</p>
+            <p class="visually-hidden">{{ t('wand.owner') }}</p>
             <p
               ref="ownerNameRef"
               class="owner-name"
@@ -34,8 +34,8 @@
           </div>
           <OrnateRule class="divider" />
           <div class="year-section">
-            <p class="detail-label">{{ t('wand.crafted') }}</p>
-            <p class="year-value">{{ metadata.creationYear }}</p>
+            <span class="detail-label">{{ t('wand.crafted') }}</span>
+            <span class="year-value">{{ metadata.creationYear }}</span>
           </div>
         </div>
         <GoldGlints />
@@ -303,6 +303,13 @@ onBeforeUnmount(() => {
 
 .owner-section {
   padding-inline: 0.6rem;
+}
+
+.year-section {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.5rem;
 }
 
 .detail-label {

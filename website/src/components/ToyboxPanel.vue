@@ -1,48 +1,10 @@
 <template>
   <section class="toybox-panel">
-    <div class="toybox-section glass-card language-section">
-      <h3>
-        <span class="section-icon" aria-hidden="true">&#127760;</span>
-        {{ t('language.label') }}
-      </h3>
-      <div class="language-buttons">
-        <button
-          v-for="locale in supportedLocales"
-          :key="locale"
-          class="lang-btn"
-          :class="{ active: currentLocale() === locale }"
-          type="button"
-          @click="setLocale(locale as SupportedLocale)"
-        >
-          {{ t(`language.${locale}`) }}
-        </button>
-      </div>
-    </div>
-
-    <OrnateRule class="toybox-divider" />
-
-    <div v-if="showInstallAction" class="toybox-section glass-card">
-      <h3>
-        <span class="section-icon" aria-hidden="true">&#11015;</span>
-        {{ t('toybox.install_title') }}
-      </h3>
-      <p class="note">{{ t('toybox.install_note') }}</p>
-
-      <div class="nfc-controls">
-        <button @click="emit('install')" type="button" class="counter">
-          &#10022; {{ t('toybox.install_btn') }}
-        </button>
-      </div>
-    </div>
-
-    <OrnateRule v-if="showInstallAction" class="toybox-divider" />
-
     <div class="toybox-section glass-card">
       <h3>
-        <span class="section-icon" aria-hidden="true">&#9998;</span>
+        <IconWand class="section-icon" aria-hidden="true" />
         {{ t('toybox.action_title') }}
       </h3>
-      <p class="note">{{ t('toybox.action_note') }}</p>
 
       <div class="form-group">
         <label for="toy-action">{{ t('toybox.action_label') }}</label>
@@ -105,11 +67,46 @@
         </button>
       </div>
     </div>
+
+    <div class="toybox-section glass-card">
+      <h3>
+        <IconGlobe class="section-icon" aria-hidden="true" />
+        {{ t('language.label') }}
+      </h3>
+      <div class="language-buttons">
+        <button
+          v-for="locale in supportedLocales"
+          :key="locale"
+          class="lang-btn"
+          :class="{ active: currentLocale() === locale }"
+          type="button"
+          @click="setLocale(locale as SupportedLocale)"
+        >
+          {{ t(`language.${locale}`) }}
+        </button>
+      </div>
+    </div>
+
+    <div v-if="showInstallAction" class="toybox-section glass-card">
+      <h3>
+        <IconInstall class="section-icon" aria-hidden="true" />
+        {{ t('toybox.install_title') }}
+      </h3>
+      <p class="note">{{ t('toybox.install_note') }}</p>
+
+      <div class="nfc-controls">
+        <button @click="emit('install')" type="button" class="counter">
+          {{ t('toybox.install_btn') }}
+        </button>
+      </div>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import OrnateRule from "./OrnateRule.vue";
+import IconGlobe from "./icons/IconGlobe.vue";
+import IconInstall from "./icons/IconInstall.vue";
+import IconWand from "./icons/IconWand.vue";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLocale } from "../composables/useLocale";
@@ -171,7 +168,8 @@ function handleWrite() {
 
 <style scoped>
 .toybox-panel {
-  padding: 0;
+  display: grid;
+  gap: 1rem;
 }
 
 .toybox-section {
@@ -180,7 +178,7 @@ function handleWrite() {
 }
 
 .toybox-section h3 {
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.85rem;
   font-size: 1rem;
   color: var(--text-h);
   display: flex;
@@ -189,7 +187,7 @@ function handleWrite() {
 }
 
 .section-icon {
-  font-size: 1rem;
+  font-size: 1.35rem;
   color: var(--accent);
 }
 
@@ -242,10 +240,6 @@ function handleWrite() {
   width: 100%;
   justify-content: center;
   text-align: center;
-}
-
-.toybox-divider {
-  margin-block: 1.25rem;
 }
 
 .language-buttons {

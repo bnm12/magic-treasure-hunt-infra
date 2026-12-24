@@ -10,7 +10,7 @@
           loading="lazy"
         />
         <div class="banner-overlay"></div>
-        <span class="year-badge">{{ hunt.year }}</span>
+        <span v-if="showYear" class="year-badge">{{ hunt.year }}</span>
       </div>
       <div class="hunt-meta">
         <h2 class="hunt-title">{{ hunt.title }}</h2>
@@ -47,16 +47,11 @@
             >{{ totalCount }}
           </span>
         </div>
-        <p class="progress-text">
-          <template v-if="collectedCount === totalCount && totalCount > 0">
-            <span class="complete-text">{{ t('hunt.progress_complete') }}</span>
-          </template>
-          <template v-else-if="collectedCount === 0">
-            {{ t('hunt.progress_none') }}
-          </template>
-          <template v-else>
-            {{ t('hunt.progress_remaining', { n: totalCount - collectedCount }, totalCount - collectedCount) }}
-          </template>
+        <p v-if="collectedCount === 0" class="progress-text">
+          {{ t('hunt.progress_none') }}
+        </p>
+        <p v-else-if="collectedCount === totalCount" class="progress-text">
+          <span class="complete-text">{{ t('hunt.progress_complete') }}</span>
         </p>
       </div>
       <span class="ornate-frame" aria-hidden="true"></span>
@@ -88,6 +83,8 @@ const { t } = useI18n();
 const props = defineProps<{
   hunt: HuntYear;
   collectedIds: string[];
+  /** Off when a year selector right above already says it. */
+  showYear?: boolean;
 }>();
 
 const collectedSet = computed(() => new Set(props.collectedIds));
