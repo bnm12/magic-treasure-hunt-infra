@@ -8,8 +8,8 @@
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
   "lang": "en",
-  "background_color": "#08121b",
-  "theme_color": "#08121b",
+  "background_color": "#140d09",
+  "theme_color": "#140d09",
   "description": "Scan your wand, track your magical hunt progress, and manage wand data from your phone.",
   "categories": ["games", "education", "entertainment"],
   "icons": [
