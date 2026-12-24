@@ -99,7 +99,7 @@
             <button
               @click="handleSend"
               :disabled="!inputText.trim()"
-              class="send-btn"
+              class="counter"
             >
               {{ t('configure_page.send_btn') }}
             </button>
@@ -257,9 +257,9 @@ watch(receivedText, () => {
 }
 
 .status-indicator.connected {
-  background: rgba(34, 197, 94, 0.2);
-  color: #4ade80;
-  border: 1px solid rgba(34, 197, 94, 0.3);
+  background: var(--enamel);
+  color: var(--enamel-text);
+  border: 1px solid var(--accent-border);
 }
 
 .config-grid {
@@ -272,6 +272,7 @@ watch(receivedText, () => {
   background: none;
   border: none;
   color: var(--accent);
+  font-family: inherit;
   font-size: 0.85rem;
   cursor: pointer;
   text-decoration: underline;
@@ -287,9 +288,9 @@ watch(receivedText, () => {
 }
 
 .terminal {
-  background: rgba(0, 0, 0, 0.3);
+  background: var(--bg-deep);
   border: 1px solid var(--accent-border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   margin-bottom: 1.5rem;
   position: relative;
 }
@@ -299,7 +300,7 @@ watch(receivedText, () => {
   text-transform: uppercase;
   letter-spacing: 1px;
   padding: 0.5rem 1rem;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--veil-rgb), 0.08);
   border-bottom: 1px solid var(--accent-border);
   color: var(--accent);
 }
@@ -310,7 +311,7 @@ watch(receivedText, () => {
   padding: 1rem;
   font-family: "Courier New", Courier, monospace;
   font-size: 0.85rem;
-  color: #a3e635; /* Terminal green */
+  color: var(--glint);
   white-space: pre-wrap;
   margin: 0;
 }
@@ -319,12 +320,13 @@ watch(receivedText, () => {
   position: absolute;
   top: 0.4rem;
   right: 0.4rem;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--veil-rgb), 0.16);
   border: none;
   border-radius: 4px;
   color: var(--text);
-  font-size: 0.6rem;
-  padding: 2px 6px;
+  font-family: inherit;
+  font-size: 0.7rem;
+  padding: 2px 8px;
   cursor: pointer;
 }
 
@@ -352,21 +354,7 @@ watch(receivedText, () => {
 
 .input-with-button input {
   flex: 1;
-}
-
-.send-btn {
-  padding: 0 1.5rem;
-  background: var(--gradient-gold);
-  border: none;
-  border-radius: 8px;
-  color: var(--bg);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.send-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  min-width: 0;
 }
 
 .quick-commands {
@@ -376,10 +364,11 @@ watch(receivedText, () => {
 }
 
 .chip {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--veil-rgb), 0.08);
   border: 1px solid var(--accent-border);
   border-radius: 4px;
   color: var(--text);
+  font-family: var(--mono);
   font-size: 0.75rem;
   padding: 4px 8px;
   cursor: pointer;
@@ -387,7 +376,7 @@ watch(receivedText, () => {
 }
 
 .chip:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--veil-rgb), 0.16);
   border-color: var(--accent);
 }
 

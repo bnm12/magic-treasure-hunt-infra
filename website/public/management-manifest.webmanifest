@@ -1,7 +1,7 @@
 {
   "id": "management",
   "name": "Tryllespor Management",
-  "short_name": "Stav Admin",
+  "short_name": "Spor Admin",
   "description": "Initialize wands and configure magic spots for Tryllespor.",
   "start_url": "./management/",
   "scope": "./",
