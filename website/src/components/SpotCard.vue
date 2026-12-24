@@ -13,12 +13,10 @@
       <div class="image-overlay"></div>
       <span class="spot-number">#{{ spotId }}</span>
       <span v-if="collected" class="collected-badge">
-        <svg class="badge-star" viewBox="-4 -4 8 8" aria-hidden="true">
-          <path :d="STAR_PATH" />
-        </svg>
-        <span class="badge-label">{{ t('spot.collected') }}</span>
+        <IconCheck aria-hidden="true" />
+        <span class="visually-hidden">{{ t('spot.collected') }}</span>
       </span>
-      <span v-else class="undiscovered-badge">{{ t('spot.undiscovered') }}</span>
+      <span v-else class="visually-hidden">{{ t('spot.undiscovered') }}</span>
       <span v-if="!collected" class="locked-badge" aria-hidden="true">
         <svg
           v-for="chainClass in chainClasses"
@@ -82,7 +80,7 @@
     <div class="content">
       <h3 class="name">{{ spot.name }}</h3>
       <p v-if="collected && spot.location" class="location">
-        <span class="loc-icon" aria-hidden="true">&#9673;</span>
+        <IconPin class="loc-icon" aria-hidden="true" />
         {{ spot.location }}
       </p>
       <p class="text" :class="collected ? 'collected-text' : 'hint-text'">
@@ -96,7 +94,8 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 import type { SpotDefinition } from "../utils/huntCatalog";
-import { STAR_PATH } from "./icons/wandShape";
+import IconCheck from "./icons/IconCheck.vue";
+import IconPin from "./icons/IconPin.vue";
 
 const { t } = useI18n();
 
@@ -198,56 +197,23 @@ defineProps<{
   letter-spacing: 0.5px;
 }
 
-/* Green enamel in a gold setting */
+/* A seal of green enamel in a gold setting */
 .collected-badge {
   position: absolute;
   top: 14px;
   right: 14px;
+  width: 1.9rem;
+  height: 1.9rem;
+  display: grid;
+  place-items: center;
   background: var(--enamel);
   color: var(--enamel-text);
-  padding: 4px 9px;
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  font-size: 0.65rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  font-size: 1rem;
   box-shadow:
     0 0 0 2px rgba(var(--bg-rgb), 0.7),
     0 0 14px rgba(52, 211, 153, 0.35);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.undiscovered-badge {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 2;
-  padding: 0.3rem 0.65rem;
-  border-radius: 4px;
-  border: 1px solid rgba(var(--accent2-rgb), 0.28);
-  background: rgba(var(--bg-rgb), 0.88);
-  color: rgba(232, 220, 200, 0.88);
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  text-transform: uppercase;
-  box-shadow:
-    0 0 0 1px rgba(var(--accent2-rgb), 0.08),
-    0 4px 12px rgba(0, 0, 0, 0.28);
-}
-
-.badge-star {
-  width: 0.7rem;
-  height: 0.7rem;
-  fill: var(--accent-bright);
-}
-
-.badge-label {
-  line-height: 1;
 }
 
 .locked-badge {
@@ -343,7 +309,7 @@ defineProps<{
 }
 
 .loc-icon {
-  font-size: 0.6rem;
+  font-size: 0.95rem;
   color: var(--accent);
 }
 

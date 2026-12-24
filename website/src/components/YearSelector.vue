@@ -12,12 +12,12 @@
     >
       <span class="tab-label">
         {{ year }}
-        <span
+        <IconCheck
           v-if="isComplete(year)"
           class="complete-badge"
+          role="img"
           :aria-label="t('year_selector.completed')"
-          >&#10003;</span
-        >
+        />
       </span>
       <span class="tab-track" aria-hidden="true">
         <span class="tab-fill" :style="{ width: percent(year) + '%' }" />
@@ -28,6 +28,7 @@
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import IconCheck from "./icons/IconCheck.vue";
 const { t } = useI18n();
 
 const props = defineProps<{

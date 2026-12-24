@@ -1,14 +1,34 @@
 <template>
   <header class="page-hero" :class="{ compact, 'page-hero--brand': brand }">
-    <component :is="icon" class="page-hero__icon" :class="{ still: noSpin }" aria-hidden="true" />
-    <p class="page-hero__eyebrow">{{ eyebrow }}</p>
+    <component
+      :is="icon"
+      v-if="!brand"
+      class="page-hero__icon"
+      :class="{ still: noSpin }"
+      aria-hidden="true"
+    />
+    <Transition name="fold">
+      <div v-if="!quiet" class="fold">
+        <p class="page-hero__eyebrow">{{ eyebrow }}</p>
+      </div>
+    </Transition>
     <h1 class="page-hero__title">{{ title }}</h1>
     <OrnateRule class="page-hero__rule" />
-    <p v-if="copy" class="page-hero__copy">{{ copy }}</p>
-    <div v-if="showIndicator" class="page-hero__indicator" :class="{ active: indicatorActive }">
-      <span class="page-hero__dot"></span>
-      <span class="page-hero__indicator-label">{{ indicatorLabel }}</span>
-    </div>
+    <Transition name="fold">
+      <div v-if="!quiet" class="fold">
+        <div>
+          <p v-if="copy" class="page-hero__copy">{{ copy }}</p>
+          <div
+            v-if="showIndicator"
+            class="page-hero__indicator"
+            :class="{ active: indicatorActive }"
+          >
+            <span class="page-hero__dot"></span>
+            <span class="page-hero__indicator-label">{{ indicatorLabel }}</span>
+          </div>
+        </div>
+      </div>
+    </Transition>
   </header>
 </template>
 
@@ -24,6 +44,8 @@ defineProps<{
   compact?: boolean;
   /** The title is the project's name: show it as a wordmark. */
   brand?: boolean;
+  /** Fold everything but the title, for when the page needs no introduction. */
+  quiet?: boolean;
   noSpin?: boolean;
   showIndicator?: boolean;
   indicatorActive?: boolean;
@@ -41,6 +63,30 @@ defineProps<{
 .page-hero.compact {
   padding-top: 1.2rem;
   padding-bottom: 0.9rem;
+}
+
+/* Folds without a jump, so whatever is below glides up */
+.fold {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.fold > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fold-enter-active,
+.fold-leave-active {
+  transition:
+    grid-template-rows 0.7s cubic-bezier(0.6, 0, 0.2, 1),
+    opacity 0.35s ease;
+}
+
+.fold-enter-from,
+.fold-leave-to {
+  grid-template-rows: 0fr;
+  opacity: 0;
 }
 
 .page-hero__icon {
@@ -110,6 +156,14 @@ defineProps<{
   letter-spacing: 0.5px;
   color: var(--text);
   transition: all 0.5s ease;
+  /* no flash while the scanner is starting */
+  animation: fade-in 0.4s ease 1.5s both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .page-hero__indicator.active {

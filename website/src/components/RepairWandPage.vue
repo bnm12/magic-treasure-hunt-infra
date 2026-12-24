@@ -1,6 +1,6 @@
 <template>
   <div class="repair-content glass-card">
-    <p class="note">{{ t("repair_page.instructions") }}</p>
+    <p v-if="!read" class="note">{{ t("repair_page.instructions") }}</p>
     <button
       type="button"
       class="counter wide-btn"
@@ -27,7 +27,7 @@
           class="nfc-input"
           type="text"
         />
-        <small class="byte-counter" :class="{ 'over-limit': isNameTooLong }">
+        <small v-if="ownerNameBytes > COUNTER_FROM_BYTES" class="byte-counter" :class="{ 'over-limit': isNameTooLong }">
           {{ t("init_page.owner_counter", { count: ownerNameBytes }) }}
         </small>
       </div>
@@ -105,6 +105,7 @@ import { useNfc } from "../composables/useNfc";
 import { useHuntData } from "../composables/useHuntData";
 import { NfcSessionError } from "../composables/nfcSession";
 import {
+  COUNTER_FROM_BYTES,
   MAX_OWNER_NAME_BYTES,
   ownerNameByteLength,
   validateOwnerName,
@@ -202,6 +203,8 @@ async function handleRead() {
       Object.entries(result.hunts).map(([year, ids]) => [year, [...ids]]),
     );
     read.value = result;
+    // The filled form shows that the read worked.
+    status.value = "";
   } catch (error: unknown) {
     if (error instanceof NfcSessionError && error.reason === "permission-denied") {
       emit("requestNfcConsent", handleRead);
@@ -295,7 +298,7 @@ fieldset {
   margin: 0 0 1.25rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 
 .spot-option {
@@ -311,15 +314,46 @@ fieldset {
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
-  accent-color: var(--accent);
+  margin: 0;
+  appearance: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--accent-border);
+  border-radius: 4px;
+  background: var(--bg-deep);
+  cursor: pointer;
+}
+
+.spot-option input:checked {
+  border-color: var(--accent);
+  background: var(--gradient-gold);
+}
+
+.spot-option input:checked::before {
+  content: "";
+  width: 0.3rem;
+  height: 0.6rem;
+  margin-top: -0.15rem;
+  border: solid var(--bg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.spot-option input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .erase-btn {
   width: 100%;
   min-height: 2.75rem;
   margin-top: 1rem;
+  padding: 0.5rem 1rem;
   border: 1px solid var(--danger);
-  border-radius: 10px;
+  border-radius: var(--radius);
+  box-shadow:
+    inset 0 0 0 3px rgba(var(--bg-rgb), 0.55),
+    inset 0 0 0 4px rgba(248, 113, 113, 0.22);
   background: none;
   color: var(--danger);
   font: inherit;
@@ -334,13 +368,14 @@ fieldset {
 
 .erase-actions {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 0.75rem;
 }
 
 .erase-actions > * {
-  flex: 1;
+  flex: 1 0 auto;
+  width: auto;
   justify-content: center;
   margin: 0;
 }

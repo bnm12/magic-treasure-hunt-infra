@@ -98,7 +98,7 @@ defineEmits<{
 }
 
 .nav-icon {
-  font-size: 1.4rem;
+  font-size: 1.55rem;
   line-height: 1;
   transition:
     transform 0.3s ease,

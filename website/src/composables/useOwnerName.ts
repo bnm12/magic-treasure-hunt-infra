@@ -1,4 +1,6 @@
 export const MAX_OWNER_NAME_BYTES = 127;
+/** Names shorter than this are far from the limit and need no counter. */
+export const COUNTER_FROM_BYTES = 90;
 
 const utf8Encoder = new TextEncoder();
 

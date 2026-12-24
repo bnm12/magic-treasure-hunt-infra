@@ -14,11 +14,12 @@
         v-if="archiveHunt"
         :hunt="archiveHunt"
         :collected-ids="archiveCollectedIds"
+        :show-year="uiYears.length === 1"
       />
     </template>
 
     <div v-else class="empty-state">
-      <span class="empty-icon" aria-hidden="true">&#128218;</span>
+      <IconArchive class="empty-icon" aria-hidden="true" />
       <p>{{ t('archive.empty') }}</p>
     </div>
   </div>
@@ -28,6 +29,7 @@
 import { useI18n } from "vue-i18n";
 import YearSelector from "./YearSelector.vue";
 import HuntView from "./HuntView.vue";
+import IconArchive from "./icons/IconArchive.vue";
 import type { HuntYear } from "../utils/huntCatalog";
 
 const { t } = useI18n();
@@ -55,7 +57,7 @@ const emit = defineEmits<{
 
 .empty-icon {
   font-size: 3rem;
-  display: block;
-  margin-bottom: 1rem;
+  color: var(--accent);
+  margin: 0 auto 1rem;
 }
 </style>

@@ -13,7 +13,6 @@
     "empty_scanning": "Hold your wand close to begin your magical adventure!",
     "empty_responding": "Your wand is responding...",
     "empty_preparing": "Preparing NFC scanner...",
-    "progress_remaining": "0 spots remaining | 1 spot remaining | {n} spots remaining",
     "progress_complete": "All spots collected!",
     "progress_none": "No spots collected yet — tap your wand at a magic spot!"
   },
@@ -43,10 +42,9 @@
     "title": "Toybox",
     "copy": "Choose what your wand does when it is tapped. Your hunt progress is always kept.",
     "install_title": "Install Tryllespor",
-    "install_note": "Add Tryllespor to your home screen as a standalone app when your browser supports installation.",
+    "install_note": "Put Tryllespor on your home screen, ready to open without internet.",
     "install_btn": "Install App",
     "action_title": "Default Tap Action",
-    "action_note": "Choose what the wand does on a normal NFC tap. Treasure progress is always preserved when writing.",
     "action_label": "Action type",
     "write_btn": "Write to Wand",
     "writing_btn": "Writing...",
@@ -153,7 +151,6 @@
     "wand_changed": "This is not the wand you read, or it has changed since. Read it again first.",
     "init_success": "SUCCESS: Wand initialized for {name} (year {year})!",
     "init_failed": "Initialization failed: {error}",
-    "indicator_active": "NFC Active",
     "indicator_inactive": "NFC Off"
   },
   "consent": {
@@ -209,7 +206,6 @@
     "eyebrow": "Device Configuration",
     "title": "Spot Configurator",
     "copy": "Connect to a Magic Spot over USB or Bluetooth to configure its ID and year.",
-    "connect_instruction": "Connect your device and click a button below to start configuration.",
     "connect_usb": "Connect USB",
     "connect_bluetooth": "Connect Bluetooth",
     "connected": "Connected",

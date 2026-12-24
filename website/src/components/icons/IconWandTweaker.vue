@@ -4,22 +4,20 @@
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
+    stroke-width="1.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
     class="icon-svg"
   >
-    <!-- Magic circle -->
-    <circle cx="13" cy="11" r="9.4" stroke-width="1.2" opacity="0.6" />
-    <circle
-      cx="13"
-      cy="11"
-      r="6.8"
-      stroke-width="1"
-      stroke-dasharray="1 2.05"
-      opacity="0.6"
+    <!-- A wand crossing a magic circle -->
+    <circle cx="13.5" cy="10.5" r="8.2" opacity="0.65" />
+    <path
+      :d="WAND_PATH"
+      fill="currentColor"
+      stroke="none"
+      transform="translate(12.4 11.6) rotate(45) scale(.86)"
     />
-    <g fill="currentColor" stroke="none">
-      <path :d="WAND_PATH" transform="translate(12.6 11.4) rotate(45) scale(.82)" />
-      <path :d="STAR_PATH" transform="translate(14 10) scale(.85)" />
-    </g>
+    <path :d="STAR_PATH" fill="currentColor" stroke="none" transform="translate(14.2 9.8) scale(1.05)" />
   </svg>
 </template>
 

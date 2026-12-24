@@ -1,7 +1,7 @@
 <template>
   <div v-if="visible" class="nfc-consent-overlay">
-    <div class="nfc-consent-card">
-      <span class="consent-wand" aria-hidden="true">&#10024;</span>
+    <div class="nfc-consent-card glass-card">
+      <IconWand class="consent-wand" aria-hidden="true" />
       <h2 class="consent-title">{{ t('consent.title') }}</h2>
       <p class="consent-desc">{{ t('consent.desc') }}</p>
       <button class="consent-btn" @click="emit('consent')">
@@ -16,6 +16,7 @@
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import IconWand from "./icons/IconWand.vue";
 const { t } = useI18n();
 
 defineProps<{
@@ -57,8 +58,8 @@ const emit = defineEmits<{
 
 .consent-wand {
   font-size: 3.5rem;
-  display: block;
-  margin-bottom: 0.75rem;
+  color: var(--accent-bright);
+  margin: 0 auto 0.75rem;
   animation: float 3s ease-in-out infinite;
   filter: drop-shadow(0 0 16px rgba(212, 168, 67, 0.5));
 }
@@ -87,7 +88,7 @@ const emit = defineEmits<{
   border-radius: 6px;
   background: var(--gradient-gold);
   color: var(--bg);
-  font-family: var(--font-display);
+  font-family: var(--heading);
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
@@ -103,11 +104,12 @@ const emit = defineEmits<{
 
 .consent-skip {
   display: block;
-  margin-top: 0.75rem;
+  margin: 0.75rem auto 0;
   background: none;
   border: none;
   color: var(--text);
-  font-size: 0.75rem;
+  font-family: var(--sans);
+  font-size: 0.85rem;
   cursor: pointer;
   opacity: 0.6;
   transition: opacity 0.2s ease;

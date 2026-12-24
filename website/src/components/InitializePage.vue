@@ -13,7 +13,7 @@
           @keyup.enter="handleInitWand"
         />
         <div class="input-footer">
-          <small :class="{ 'over-limit': isOverLimit }">
+          <small v-if="wandNameBytes > COUNTER_FROM_BYTES" :class="{ 'over-limit': isOverLimit }">
             {{ t('init_page.owner_counter', { count: wandNameBytes }) }}
           </small>
           <button @click="clearName" class="clear-btn" v-if="wandName">
@@ -42,7 +42,7 @@
       <p v-if="nfcCompatMessage" class="validation-error" role="alert">
         {{ nfcCompatMessage }}
       </p>
-      <p v-if="status && !nfcCompatMessage" class="nfc-status">{{ status }}</p>
+      <p v-if="status && !nfcCompatMessage && !lastInitialized" class="nfc-status">{{ status }}</p>
       <p v-if="displayError" class="validation-error" role="alert">
         {{ displayError }}
       </p>
@@ -58,8 +58,8 @@
         </button>
       </div>
 
-      <div v-if="lastInitialized" class="success-message">
-        <span class="sparkle">✨</span>
+      <div v-if="lastInitialized" class="success-message" role="status">
+        <IconCheck class="success-icon" aria-hidden="true" />
         {{ t(keptProgress ? 'init_page.kept' : 'init_page.success', { name: lastInitialized }) }}
       </div>
     </div>
@@ -69,7 +69,7 @@
       <ul class="history-list">
         <li v-for="(name, index) in history" :key="index" class="history-item">
           <span class="history-name">{{ name }}</span>
-          <span class="history-check">✓</span>
+          <IconCheck class="history-check" aria-hidden="true" />
         </li>
       </ul>
     </div>
@@ -77,12 +77,14 @@
 </template>
 
 <script setup lang="ts">
+import IconCheck from "./icons/IconCheck.vue";
 import { ref, computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useNfc } from "../composables/useNfc";
 import { useHuntData } from "../composables/useHuntData";
 import { NfcSessionError } from "../composables/nfcSession";
 import {
+  COUNTER_FROM_BYTES,
   MAX_OWNER_NAME_BYTES,
   ownerNameByteLength,
   validateOwnerName,
@@ -151,6 +153,7 @@ async function handleInitWand() {
     return;
   }
 
+  lastInitialized.value = "";
   try {
     ({ keptProgress: keptProgress.value } = await initializeWand(
       validation.trimmed,
@@ -194,8 +197,8 @@ onMounted(() => {
 
 .input-footer {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 1rem;
   margin-top: 0.25rem;
 }
 
@@ -214,6 +217,7 @@ onMounted(() => {
   background: none;
   border: none;
   color: var(--accent);
+  font-family: inherit;
   font-size: 0.75rem;
   cursor: pointer;
   padding: 2px 5px;
@@ -236,17 +240,20 @@ onMounted(() => {
 .success-message {
   margin-top: 1.5rem;
   padding: 1rem;
-  background: rgba(34, 197, 94, 0.1);
-  border: 1px solid rgba(34, 197, 94, 0.2);
-  border-radius: 12px;
-  color: #4ade80;
+  background: var(--enamel);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius);
+  box-shadow: var(--double-rule);
+  color: var(--enamel-text);
   text-align: center;
   font-size: 0.9rem;
   animation: reveal-up 0.3s ease;
 }
 
-.sparkle {
-  margin-right: 0.5rem;
+.success-icon {
+  display: inline-block;
+  vertical-align: -0.15em;
+  margin-right: 0.4rem;
 }
 
 .history-section {
@@ -276,14 +283,14 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 1rem;
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 8px;
+  background: rgba(var(--veil-rgb), 0.06);
+  border-radius: var(--radius);
   font-size: 0.9rem;
   color: var(--text);
 }
 
 .history-check {
-  color: #4ade80;
+  color: var(--collected);
   font-weight: bold;
 }
 </style>
