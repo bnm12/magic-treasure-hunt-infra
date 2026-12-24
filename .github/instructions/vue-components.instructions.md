@@ -31,6 +31,8 @@ Write `.vue` files in this order:
 
 ## Scoped styles
 
+Read [`docs/reference/visual-language.md`](../../docs/reference/visual-language.md) before changing how a component looks or moves.
+
 1. Always use `<style scoped>` inside components.
 2. Keep global styles in `website/src/style.css` only, including CSS custom properties, resets, typography, and shared classes such as `.counter` and `.nfc-input`.
 3. Use global CSS variables such as `var(--accent)`, `var(--border)`, and `var(--shadow)` inside scoped styles instead of hardcoded colours. Add a new variable to `style.css` if needed.
