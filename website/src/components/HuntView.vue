@@ -168,7 +168,7 @@ const progressPercent = computed(() =>
   background: linear-gradient(
     to bottom,
     transparent 40%,
-    rgba(11, 11, 26, 0.8) 100%
+    rgba(var(--bg-rgb), 0.8) 100%
   );
 }
 
@@ -180,7 +180,7 @@ const progressPercent = computed(() =>
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--accent);
-  background: rgba(11, 11, 26, 0.7);
+  background: rgba(var(--bg-rgb), 0.7);
   backdrop-filter: blur(8px);
   padding: 0.3rem 0.75rem;
   border-radius: 20px;
@@ -223,9 +223,9 @@ const progressPercent = computed(() =>
   flex: 1;
   height: 10px;
   border-radius: 5px;
-  background: rgba(120, 90, 180, 0.15);
+  background: rgba(var(--veil-rgb), 0.15);
   position: relative;
-  border: 1px solid rgba(155, 109, 255, 0.12);
+  border: 1px solid rgba(var(--accent2-rgb), 0.12);
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
@@ -236,7 +236,7 @@ const progressPercent = computed(() =>
   bottom: 0;
   width: 2px;
   transform: translateX(-1px);
-  background: rgba(155, 109, 255, 0.15);
+  background: rgba(var(--accent2-rgb), 0.15);
   z-index: 1;
   transition: background 0.4s ease;
 }
@@ -252,7 +252,7 @@ const progressPercent = computed(() =>
   overflow: visible;
   box-shadow:
     0 0 8px rgba(212, 168, 67, 0.3),
-    0 0 20px rgba(155, 109, 255, 0.15);
+    0 0 20px rgba(var(--accent2-rgb), 0.15);
 }
 
 .progress-bar-surface {
@@ -270,11 +270,11 @@ const progressPercent = computed(() =>
   width: 200%;
   background: linear-gradient(
     90deg,
-    #9b6dff 0%,
+    var(--accent2) 0%,
     var(--accent) 25%,
     #f0d078 50%,
     var(--accent) 75%,
-    #9b6dff 100%
+    var(--accent2) 100%
   );
   animation: enchanted-flow 3s ease-in-out infinite alternate;
   will-change: transform;
@@ -324,7 +324,7 @@ const progressPercent = computed(() =>
   box-shadow:
     0 0 8px rgba(212, 168, 67, 0.9),
     0 0 18px rgba(212, 168, 67, 0.5),
-    0 0 28px rgba(155, 109, 255, 0.25);
+    0 0 28px rgba(var(--accent2-rgb), 0.25);
   animation: orb-pulse 2s ease-in-out infinite;
   will-change: transform, opacity;
   z-index: 3;

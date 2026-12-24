@@ -53,10 +53,10 @@ defineEmits<{
   align-items: center;
   padding: 0.4rem 0.5rem;
   padding-bottom: calc(0.4rem + env(safe-area-inset-bottom, 0px));
-  background: rgba(11, 11, 26, 0.92);
+  background: rgba(var(--bg-rgb), 0.92);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-top: 1px solid rgba(155, 109, 255, 0.15);
+  border-top: 1px solid rgba(var(--accent2-rgb), 0.15);
   box-shadow: 0 -4px 30px rgba(0, 0, 0, 0.4);
 }
 

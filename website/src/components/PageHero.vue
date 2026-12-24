@@ -86,7 +86,7 @@ defineProps<{
   margin-top: 0.8rem;
   padding: 0.28rem 0.7rem;
   border-radius: 20px;
-  background: rgba(120, 90, 180, 0.1);
+  background: rgba(var(--veil-rgb), 0.1);
   border: 1px solid var(--border);
   font-size: 0.68rem;
   font-weight: 600;

@@ -121,7 +121,7 @@ function isComplete(year: number): boolean {
   display: block;
   height: 3px;
   border-radius: 2px;
-  background: rgba(120, 90, 180, 0.15);
+  background: rgba(var(--veil-rgb), 0.15);
   overflow: hidden;
 }
 

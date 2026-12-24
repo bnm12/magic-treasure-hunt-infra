@@ -11,36 +11,40 @@
 /* ─── Magical Theme Variables ─── */
 :root {
   /* Dark mystical palette (default) */
-  --bg: #0b0b1a;
-  --bg-surface: #111128;
-  --bg-card: rgba(22, 22, 50, 0.85);
-  --text: #b8b0c8;
+  --bg: #08121b;
+  --bg-rgb: 8, 18, 27;
+  --bg-glow: #14374a;
+  --bg-deep: #040a10;
+  --bg-surface: #0e1d2a;
+  --card-rgb: 16, 34, 48;
+  --veil-rgb: 104, 150, 176;
+  --bg-card: rgba(var(--card-rgb), 0.85);
+  --text: #b4c0ca;
   --text-h: #e8dcc8;
-  --border: rgba(120, 90, 180, 0.2);
-  --code-bg: #16163a;
+  --border: rgba(var(--veil-rgb), 0.2);
+  --code-bg: #132a3b;
   --accent: #d4a843;
+  --accent-bright: #f0d078;
   --accent-rgb: 212, 168, 67;
   --accent-bg: rgba(212, 168, 67, 0.1);
   --accent-border: rgba(212, 168, 67, 0.35);
-  --accent2: #9b6dff;
-  --accent2-rgb: 155, 109, 255;
-  --accent2-bg: rgba(155, 109, 255, 0.1);
-  --accent2-border: rgba(155, 109, 255, 0.3);
+  --accent2: #7db9d6;
+  --accent2-rgb: 125, 185, 214;
+  --accent2-bg: rgba(var(--accent2-rgb), 0.1);
+  --accent2-border: rgba(var(--accent2-rgb), 0.3);
   --mote-color-a: rgba(212, 168, 67, 0.66);
-  --mote-glow-soft: rgba(240, 208, 120, 0.12);
-  --mote-glow-main: rgba(212, 168, 67, 0.24);
-  --social-bg: rgba(22, 22, 50, 0.6);
-  --shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(100, 60, 200, 0.1);
+  --social-bg: rgba(var(--card-rgb), 0.6);
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(var(--accent2-rgb), 0.1);
   --glow-gold:
     0 0 20px rgba(212, 168, 67, 0.3), 0 0 60px rgba(212, 168, 67, 0.1);
   --glow-purple:
-    0 0 20px rgba(155, 109, 255, 0.3), 0 0 60px rgba(155, 109, 255, 0.1);
+    0 0 20px rgba(var(--accent2-rgb), 0.3), 0 0 60px rgba(var(--accent2-rgb), 0.1);
   --glow-green: 0 0 15px rgba(34, 197, 94, 0.3);
   --gradient-magic: linear-gradient(
     135deg,
-    rgba(155, 109, 255, 0.15) 0%,
+    rgba(var(--accent2-rgb), 0.15) 0%,
     rgba(212, 168, 67, 0.1) 50%,
-    rgba(155, 109, 255, 0.05) 100%
+    rgba(var(--accent2-rgb), 0.05) 100%
   );
   --gradient-gold: linear-gradient(135deg, #d4a843, #f0d078);
   --collected: #34d399;
@@ -366,7 +370,7 @@ code {
 .nfc-input {
   width: 100%;
   border: 1.5px solid var(--border);
-  background: rgba(11, 11, 26, 0.6);
+  background: rgba(var(--bg-rgb), 0.6);
   color: var(--text-h);
   border-radius: 10px;
   padding: 0.75rem 1rem;

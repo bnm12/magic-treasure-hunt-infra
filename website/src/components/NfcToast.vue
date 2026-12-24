@@ -37,7 +37,7 @@ defineProps<{
   z-index: 200;
   padding: 0.5rem 1.25rem;
   border-radius: 12px;
-  background: rgba(11, 11, 26, 0.92);
+  background: rgba(var(--bg-rgb), 0.92);
   backdrop-filter: blur(16px);
   border: 1px solid var(--accent-border);
   color: var(--accent);

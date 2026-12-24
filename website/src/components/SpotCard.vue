@@ -150,7 +150,7 @@ defineProps<{
   content: "";
   position: absolute;
   inset: 0;
-  background: rgba(8, 8, 20, 0.42);
+  background: rgba(var(--bg-rgb), 0.42);
   pointer-events: none;
 }
 
@@ -158,7 +158,7 @@ defineProps<{
   transform: translateY(-2px);
   box-shadow:
     var(--shadow),
-    0 0 30px rgba(155, 109, 255, 0.1);
+    0 0 30px rgba(var(--accent2-rgb), 0.1);
 }
 
 .spot-card.collected:hover {
@@ -188,7 +188,7 @@ defineProps<{
 .image-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, transparent, rgba(11, 11, 26, 0.3));
+  background: linear-gradient(135deg, transparent, rgba(var(--bg-rgb), 0.3));
   pointer-events: none;
 }
 
@@ -196,7 +196,7 @@ defineProps<{
   position: absolute;
   bottom: 8px;
   left: 8px;
-  background: rgba(11, 11, 26, 0.85);
+  background: rgba(var(--bg-rgb), 0.85);
   color: var(--accent);
   padding: 2px 8px;
   border-radius: 6px;
@@ -239,7 +239,7 @@ defineProps<{
   padding: 0.3rem 0.65rem;
   border-radius: 999px;
   border: 1px solid rgba(var(--accent2-rgb), 0.28);
-  background: rgba(11, 11, 26, 0.88);
+  background: rgba(var(--bg-rgb), 0.88);
   color: rgba(232, 220, 200, 0.88);
   font-size: 0.62rem;
   font-weight: 700;
