@@ -56,8 +56,16 @@ defineEmits<{
   background: rgba(var(--bg-rgb), 0.92);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-top: 1px solid rgba(var(--accent2-rgb), 0.15);
+  border-top: 1px solid var(--accent-border);
   box-shadow: 0 -4px 30px rgba(0, 0, 0, 0.4);
+}
+
+.bottom-nav::before {
+  content: "";
+  position: absolute;
+  inset: 3px 0 auto;
+  height: 1px;
+  background: rgba(var(--accent-rgb), 0.16);
 }
 
 .nav-tab {
@@ -106,27 +114,24 @@ defineEmits<{
   transition: color 0.3s ease;
 }
 
+/* A small gem set into the double line */
 .nav-indicator {
   position: absolute;
-  top: -1px;
+  top: calc(-0.4rem + 1px);
   left: 50%;
-  transform: translateX(-50%);
-  width: 20px;
-  height: 2px;
+  width: 9px;
+  height: 9px;
+  translate: -50% -50%;
+  rotate: 45deg;
   background: var(--gradient-gold);
-  border-radius: 1px;
-  box-shadow: 0 0 8px rgba(212, 168, 67, 0.6);
+  border: 1px solid var(--bg);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.8);
   animation: indicator-appear 0.3s ease;
 }
 
 @keyframes indicator-appear {
   from {
-    width: 0;
-    opacity: 0;
-  }
-  to {
-    width: 20px;
-    opacity: 1;
+    transform: scale(0);
   }
 }
 </style>

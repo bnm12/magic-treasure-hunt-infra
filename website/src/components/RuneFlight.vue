@@ -6,6 +6,7 @@
       class="rune-flight__rune"
       :d="rune.d"
     />
+    <circle v-for="i in DUST" :key="i" class="rune-flight__dust" r="1" />
   </svg>
 </template>
 
@@ -27,6 +28,8 @@ const props = defineProps<{
   /** The scan circle the runes leave from. */
   circle: CircleSnapshot;
 }>();
+
+const DUST = 36;
 
 const skyRef = ref<SVGSVGElement | null>(null);
 
@@ -100,7 +103,42 @@ function fly(line: HTMLElement, text: Text) {
     });
   });
 
+  scatterDust(landings.filter((landing) => landing !== null), name);
   writeName(line, name);
+}
+
+/** A little gold dust shaken loose where the runes land. */
+function scatterDust(landings: Pose[], name: DOMRect) {
+  if (landings.length === 0) return;
+  const specks = skyRef.value!.querySelectorAll(".rune-flight__dust");
+  specks.forEach((speck, i) => {
+    const landing = toLocal(landings[i % landings.length]);
+    const spread = landing.scale * 9;
+    const x = landing.x + (Math.random() - 0.5) * spread;
+    const y = landing.y + (Math.random() - 0.5) * spread;
+    const dx = (Math.random() - 0.5) * 36;
+    const size = 0.6 + Math.random() * 1.1;
+    const along = (landings[i % landings.length].x - name.left) / name.width;
+    speck.animate(
+      [
+        { transform: `translate(${x}px, ${y}px) scale(${size})`, opacity: 0 },
+        {
+          transform: `translate(${x + dx * 0.6}px, ${y - 8}px) scale(${size})`,
+          opacity: 1,
+          offset: 0.18,
+        },
+        {
+          transform: `translate(${x + dx}px, ${y + 34 + Math.random() * 40}px) scale(${size * 0.4})`,
+          opacity: 0,
+        },
+      ],
+      {
+        delay: FLIGHT_MS + along * SWEEP_MS + Math.random() * 350,
+        duration: 1100 + Math.random() * 900,
+        easing: "ease-out",
+      },
+    );
+  });
 }
 
 /** Uncovers the name from left to right, in step with the landings. */
@@ -149,6 +187,12 @@ defineExpose({ fly });
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.rune-flight__dust {
+  fill: var(--glint);
+  stroke: none;
+  opacity: 0;
 }
 
 .rune-flight__rune {

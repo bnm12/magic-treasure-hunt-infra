@@ -19,9 +19,7 @@
       </div>
     </div>
 
-    <div class="toybox-divider" aria-hidden="true">
-      <span class="toybox-divider-core"></span>
-    </div>
+    <OrnateRule class="toybox-divider" />
 
     <div v-if="showInstallAction" class="toybox-section glass-card">
       <h3>
@@ -37,9 +35,7 @@
       </div>
     </div>
 
-    <div v-if="showInstallAction" class="toybox-divider" aria-hidden="true">
-      <span class="toybox-divider-core"></span>
-    </div>
+    <OrnateRule v-if="showInstallAction" class="toybox-divider" />
 
     <div class="toybox-section glass-card">
       <h3>
@@ -113,6 +109,7 @@
 </template>
 
 <script setup lang="ts">
+import OrnateRule from "./OrnateRule.vue";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useLocale } from "../composables/useLocale";
@@ -178,7 +175,7 @@ function handleWrite() {
 }
 
 .toybox-section {
-  padding: 1.25rem;
+  padding: 1.6rem 1.5rem;
   margin-bottom: 0;
 }
 
@@ -248,57 +245,7 @@ function handleWrite() {
 }
 
 .toybox-divider {
-  display: block;
-  position: relative;
-  height: 16px;
-  margin: 1.5rem 0;
-}
-
-.toybox-divider::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 0;
-  right: 0;
-  height: 2px;
-  transform: translateY(-50%);
-  border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(212, 168, 67, 0.18) 14%,
-    rgba(212, 168, 67, 0.58) 34%,
-    rgba(244, 217, 122, 0.96) 50%,
-    rgba(212, 168, 67, 0.58) 66%,
-    rgba(212, 168, 67, 0.18) 86%,
-    transparent
-  );
-  box-shadow:
-    0 0 12px rgba(212, 168, 67, 0.16),
-    0 0 24px rgba(212, 168, 67, 0.08);
-}
-
-.toybox-divider-core {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 12px;
-  height: 12px;
-  transform: translate(-50%, -50%);
-  border-radius: 999px;
-  background: radial-gradient(
-    circle,
-    rgba(244, 217, 122, 1) 0%,
-    rgba(212, 168, 67, 0.95) 48%,
-    rgba(212, 168, 67, 0) 100%
-  );
-  box-shadow:
-    0 0 14px rgba(244, 217, 122, 0.45),
-    0 0 28px rgba(212, 168, 67, 0.2);
-}
-
-.language-section {
-  padding: 1.25rem;
+  margin-block: 1.25rem;
 }
 
 .language-buttons {
@@ -309,7 +256,7 @@ function handleWrite() {
 
 .lang-btn {
   padding: 0.4rem 1.25rem;
-  border-radius: 10px;
+  border-radius: 6px;
   border: 1.5px solid var(--border);
   background: var(--bg-card);
   color: var(--text);

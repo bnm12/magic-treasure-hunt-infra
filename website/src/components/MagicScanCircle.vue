@@ -18,6 +18,7 @@
         <circle r="74" />
       </g>
       <circle class="scan-circle__rim" r="204" />
+      <circle class="scan-circle__gleam" r="204" pathLength="100" />
       <g class="scan-circle__band scan-circle__band--outer">
         <path
           v-for="(rune, i) in outerRunes"
@@ -175,6 +176,15 @@ defineExpose({ snapshot });
   opacity: 0.4;
 }
 
+.scan-circle__gleam {
+  stroke: var(--glint);
+  stroke-width: 1.8;
+  stroke-dasharray: 7 93;
+  opacity: 0.75;
+  filter: drop-shadow(0 0 5px var(--accent));
+  animation: band-turn 16s linear var(--clock) infinite;
+}
+
 .scan-circle__band--outer {
   stroke-width: 1.5;
   opacity: 0.62;
@@ -294,6 +304,10 @@ defineExpose({ snapshot });
     opacity: 1;
     stroke-width: 1.8;
   }
+}
+
+.scan-circle--settled .scan-circle__gleam {
+  display: none;
 }
 
 @keyframes rune-return {

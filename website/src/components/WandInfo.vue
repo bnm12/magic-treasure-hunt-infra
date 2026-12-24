@@ -9,30 +9,15 @@
         <div ref="nameCircleRef" class="name-circle">
           <MagicScanCircle settled :emptied="!!circle" :name="metadata.name" />
         </div>
-        <div class="ornament ornament-top-left" aria-hidden="true"></div>
-        <div class="ornament ornament-top-right" aria-hidden="true"></div>
-        <div class="ornament ornament-bottom-left" aria-hidden="true"></div>
-        <div class="ornament ornament-bottom-right" aria-hidden="true"></div>
-        <div class="sparkle-cascade" aria-hidden="true">
-          <span class="sp" style="--sx: -30px; --sy: -45px; --d: 0s"
-            >&#10022;</span
-          >
-          <span class="sp" style="--sx: 35px; --sy: -40px; --d: 0.12s"
-            >&#10038;</span
-          >
-          <span class="sp" style="--sx: -20px; --sy: -55px; --d: 0.25s"
-            >&#10047;</span
-          >
-          <span class="sp" style="--sx: 25px; --sy: -50px; --d: 0.08s"
-            >&#10022;</span
-          >
-          <span class="sp" style="--sx: -40px; --sy: -35px; --d: 0.2s"
-            >&#10038;</span
-          >
-          <span class="sp" style="--sx: 40px; --sy: -48px; --d: 0.16s"
-            >&#10047;</span
-          >
-        </div>
+        <span class="ornate-frame ornate-frame--grand" aria-hidden="true"></span>
+        <svg class="crest" viewBox="-60 -14 120 28" aria-hidden="true">
+          <path
+            class="crest__plate"
+            d="M-34 0C-24-1-20-12 0-12C20-12 24-1 34 0C24 1 20 12 0 12C-20 12-24 1-34 0Z"
+          />
+          <circle class="crest__ring" r="7.5" />
+          <path class="crest__star" :d="STAR_PATH" transform="scale(1.7)" />
+        </svg>
         <div class="wand-details">
           <div ref="ownerSectionRef" class="owner-section">
             <p class="detail-label">{{ t('wand.owner') }}</p>
@@ -47,12 +32,13 @@
               </span>
             </p>
           </div>
-          <div class="divider"></div>
+          <OrnateRule class="divider" />
           <div class="year-section">
             <p class="detail-label">{{ t('wand.crafted') }}</p>
             <p class="year-value">{{ metadata.creationYear }}</p>
           </div>
         </div>
+        <GoldGlints />
       </div>
       <RuneFlight v-if="circle" ref="flightRef" :circle="circle" />
     </div>
@@ -77,6 +63,9 @@ import {
 import { FLIGHT_MS } from "../utils/runeFlight";
 import type { CircleSnapshot } from "../utils/runeFlight";
 import MagicScanCircle from "./MagicScanCircle.vue";
+import GoldGlints from "./GoldGlints.vue";
+import { STAR_PATH } from "./icons/wandShape";
+import OrnateRule from "./OrnateRule.vue";
 import RuneFlight from "./RuneFlight.vue";
 
 const { t } = useI18n();
@@ -145,7 +134,7 @@ function glideCircle(from: CircleSnapshot) {
   frame.animate(
     [
       { clipPath: `inset(${inset.join(" ")} round 0px)`, opacity: 1 },
-      { clipPath: "inset(0px 0px 0px 0px round 16px)", opacity: 0.5 },
+      { clipPath: "inset(0px 0px 0px 0px round 8px)", opacity: 0.5 },
     ],
     timing,
   );
@@ -249,140 +238,52 @@ onBeforeUnmount(() => {
 
 .wand-info-card {
   margin: 1rem;
-  padding: 1.35rem 1.25rem 1rem;
+  padding: 2rem 1.25rem 1.75rem;
+  box-shadow:
+    var(--shadow),
+    0 0 44px rgba(var(--accent-rgb), 0.1);
   border-color: var(--accent-border);
   position: relative;
   overflow: visible;
   animation: reveal-up 0.4s ease;
 }
 
-/* Magical gradient border glow */
-.wand-info-card::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: 16px;
-  padding: 1px;
-  background: linear-gradient(
-    135deg,
-    rgba(212, 168, 67, 0.4),
-    rgba(var(--accent2-rgb), 0.2),
-    rgba(212, 168, 67, 0.1)
-  );
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  pointer-events: none;
-  animation: border-glow 3s ease-in-out infinite;
-}
-
 .wand-info-card::after {
-  content: "";
+  content: none;
+}
+
+/* A jewel set into the top of the frame */
+.crest {
   position: absolute;
-  inset: 0.55rem;
-  border-radius: 12px;
-  border: 1px solid rgba(212, 168, 67, 0.12);
-  pointer-events: none;
+  top: 9px;
+  left: 50%;
+  width: 116px;
+  translate: -50% -50%;
+  z-index: 1;
+  stroke: var(--accent);
 }
 
-.ornament {
-  position: absolute;
-  width: 2.8rem;
-  height: 2.8rem;
-  pointer-events: none;
-  opacity: 0.85;
+.crest__plate {
+  fill: var(--bg-surface);
+  stroke-width: 1.2;
 }
 
-.ornament::before,
-.ornament::after {
-  content: "";
-  position: absolute;
-  border-color: rgba(230, 190, 90, 0.48);
-  filter: drop-shadow(0 0 8px rgba(212, 168, 67, 0.12));
+.crest__ring {
+  fill: var(--bg-deep);
+  stroke-width: 0.8;
 }
 
-.ornament::before {
-  inset: 0;
-  border-style: solid;
-}
-
-.ornament::after {
-  width: 0.45rem;
-  height: 0.45rem;
-  border: 1px solid rgba(236, 198, 92, 0.4);
-  border-radius: 999px;
-}
-
-.ornament-top-left {
-  top: 0.5rem;
-  left: 0.5rem;
-}
-
-.ornament-top-left::before {
-  border-width: 1px 0 0 1px;
-  border-top-left-radius: 1.1rem;
-}
-
-.ornament-top-left::after {
-  top: 0.2rem;
-  left: 0.2rem;
-}
-
-.ornament-top-right {
-  top: 0.5rem;
-  right: 0.5rem;
-}
-
-.ornament-top-right::before {
-  border-width: 1px 1px 0 0;
-  border-top-right-radius: 1.1rem;
-}
-
-.ornament-top-right::after {
-  top: 0.2rem;
-  right: 0.2rem;
-}
-
-.ornament-bottom-left {
-  bottom: 0.5rem;
-  left: 0.5rem;
-}
-
-.ornament-bottom-left::before {
-  border-width: 0 0 1px 1px;
-  border-bottom-left-radius: 1.1rem;
-}
-
-.ornament-bottom-left::after {
-  bottom: 0.2rem;
-  left: 0.2rem;
-}
-
-.ornament-bottom-right {
-  right: 0.5rem;
-  bottom: 0.5rem;
-}
-
-.ornament-bottom-right::before {
-  border-width: 0 1px 1px 0;
-  border-bottom-right-radius: 1.1rem;
-}
-
-.ornament-bottom-right::after {
-  right: 0.2rem;
-  bottom: 0.2rem;
+.crest__star {
+  fill: var(--accent-bright);
+  stroke: none;
+  filter: drop-shadow(0 0 3px rgba(var(--accent-rgb), 0.9));
 }
 
 /* The child's own circle: their name in runes, behind their name */
 .name-circle {
   position: absolute;
   inset: 0;
-  clip-path: inset(0px 0px 0px 0px round 16px);
+  clip-path: inset(0px 0px 0px 0px round 8px);
   display: grid;
   place-items: center;
   opacity: 0.5;
@@ -428,8 +329,18 @@ onBeforeUnmount(() => {
   text-align: center;
   color: var(--text-h);
   margin: 0;
-  animation: owner-name-reveal 0.8s ease 0.2s both;
-  background: var(--gradient-gold);
+  animation:
+    owner-name-reveal 0.8s ease 0.2s both,
+    foil-glint 10s ease-in-out 5s infinite;
+  background:
+    linear-gradient(
+        105deg,
+        transparent 46%,
+        var(--glint) 50%,
+        transparent 54%
+      )
+      130% 0 / 300% 100% no-repeat,
+    var(--gradient-gold);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -453,25 +364,10 @@ onBeforeUnmount(() => {
   -webkit-text-fill-color: transparent;
 }
 
-.divider {
-  width: 100%;
-  height: 1px;
-  margin-top: -0.12rem;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(212, 168, 67, 0.32) 18%,
-    rgba(236, 198, 92, 0.58) 50%,
-    rgba(212, 168, 67, 0.32) 82%,
-    transparent
-  );
-  box-shadow: 0 0 10px rgba(212, 168, 67, 0.08);
-}
-
 @media (max-width: 480px) {
   .wand-info-card {
     margin: 1rem;
-    padding: 1.15rem 1rem 0.9rem;
+    padding: 1.9rem 1rem 1.6rem;
   }
 
   .wand-details {
@@ -491,25 +387,6 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Sparkle cascade particles */
-.sparkle-cascade {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.sp {
-  position: absolute;
-  font-size: 0.8rem;
-  color: var(--accent);
-  animation: sparkle-float 1s ease-out forwards;
-  animation-delay: var(--d, 0s);
-  opacity: 0;
-  filter: drop-shadow(0 0 4px rgba(212, 168, 67, 0.6));
-}
-
 /* ─── After a scan ───
    The circle and its runes are already on screen, so the card settles in
    around them instead of arriving as a block. */
@@ -517,8 +394,8 @@ onBeforeUnmount(() => {
   animation: card-settle 700ms ease-out 250ms both;
 }
 
-.wand-info--answered .wand-info-card::after,
-.wand-info--answered .ornament,
+.wand-info--answered .ornate-frame,
+.wand-info--answered .crest,
 .wand-info--answered .detail-label,
 .wand-info--answered .divider,
 .wand-info--answered .year-value {
@@ -526,15 +403,11 @@ onBeforeUnmount(() => {
 }
 
 .wand-info--answered .owner-name {
-  animation: none;
+  animation: foil-glint 10s ease-in-out 5s infinite;
 }
 
 .owner-name--awaiting {
   opacity: 0;
-}
-
-.wand-info--answered .sp {
-  animation-delay: calc(var(--d, 0s) + 1.2s);
 }
 
 @keyframes card-settle {
@@ -568,6 +441,21 @@ onBeforeUnmount(() => {
 .wand-appear-leave-to {
   opacity: 0;
   transform: scale(0.95) translateY(-8px);
+}
+
+/* Now and then the light runs over the gold leaf */
+@keyframes foil-glint {
+  0% {
+    background-position:
+      130% 0,
+      0 0;
+  }
+  22%,
+  100% {
+    background-position:
+      -30% 0,
+      0 0;
+  }
 }
 
 @keyframes owner-name-reveal {

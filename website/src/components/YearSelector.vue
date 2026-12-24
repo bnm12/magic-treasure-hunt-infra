@@ -63,7 +63,8 @@ function isComplete(year: number): boolean {
 
 .year-tab {
   padding: 0.4rem 1rem 0.45rem;
-  border-radius: 12px;
+  border-radius: 6px;
+  box-shadow: var(--double-rule);
   border: 1.5px solid var(--border);
   background: var(--bg-card);
   backdrop-filter: blur(8px);
@@ -90,7 +91,7 @@ function isComplete(year: number): boolean {
   border-color: var(--accent);
   color: var(--accent);
   font-weight: 700;
-  box-shadow: var(--glow-gold);
+  box-shadow: var(--double-rule), var(--glow-gold);
 }
 
 .year-tab.complete {
@@ -101,7 +102,7 @@ function isComplete(year: number): boolean {
   background: var(--collected-bg);
   border-color: var(--collected);
   color: var(--collected);
-  box-shadow: var(--glow-green);
+  box-shadow: var(--double-rule), var(--glow-green);
 }
 
 .tab-label {

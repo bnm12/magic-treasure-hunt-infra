@@ -14,6 +14,7 @@
       </div>
       <div class="hunt-meta">
         <h2 class="hunt-title">{{ hunt.title }}</h2>
+        <OrnateRule />
         <p class="hunt-description">{{ hunt.description }}</p>
         <div class="progress-row">
           <div class="progress-bar-track">
@@ -40,31 +41,6 @@
               />
             </div>
             <div class="progress-shimmer" />
-            <!-- Celebration burst at 100% -->
-            <span
-              v-if="progressPercent === 100"
-              class="complete-sparkles"
-              aria-hidden="true"
-            >
-              <span class="cs" style="--sx: -14px; --sy: -20px; --d: 0s"
-                >&#10022;</span
-              >
-              <span class="cs" style="--sx: 12px; --sy: -24px; --d: 0.12s"
-                >&#10038;</span
-              >
-              <span class="cs" style="--sx: -4px; --sy: -28px; --d: 0.25s"
-                >&#10047;</span
-              >
-              <span class="cs" style="--sx: 8px; --sy: -16px; --d: 0.08s"
-                >&#10022;</span
-              >
-              <span class="cs" style="--sx: -18px; --sy: -14px; --d: 0.18s"
-                >&#10038;</span
-              >
-              <span class="cs" style="--sx: 16px; --sy: -12px; --d: 0.3s"
-                >&#10047;</span
-              >
-            </span>
           </div>
           <span class="progress-label">
             {{ collectedCount }}<span class="progress-sep">/</span
@@ -73,7 +49,7 @@
         </div>
         <p class="progress-text">
           <template v-if="collectedCount === totalCount && totalCount > 0">
-            <span class="complete-text">&#10024; {{ t('hunt.progress_complete') }}</span>
+            <span class="complete-text">{{ t('hunt.progress_complete') }}</span>
           </template>
           <template v-else-if="collectedCount === 0">
             {{ t('hunt.progress_none') }}
@@ -83,6 +59,7 @@
           </template>
         </p>
       </div>
+      <span class="ornate-frame" aria-hidden="true"></span>
     </div>
 
     <!-- Spot grid -->
@@ -103,6 +80,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { HuntYear } from "../utils/huntCatalog";
+import OrnateRule from "./OrnateRule.vue";
 import SpotCard from "./SpotCard.vue";
 
 const { t } = useI18n();
@@ -141,11 +119,13 @@ const progressPercent = computed(() =>
 }
 
 .hunt-header {
+  position: relative;
   overflow: hidden;
   margin-bottom: 1.5rem;
   background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 
 .banner-wrapper {
@@ -174,8 +154,8 @@ const progressPercent = computed(() =>
 
 .year-badge {
   position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
+  top: 1.1rem;
+  right: 1.1rem;
   font-family: var(--heading);
   font-size: 0.8rem;
   font-weight: 700;
@@ -183,13 +163,13 @@ const progressPercent = computed(() =>
   background: rgba(var(--bg-rgb), 0.7);
   backdrop-filter: blur(8px);
   padding: 0.3rem 0.75rem;
-  border-radius: 20px;
+  border-radius: 4px;
   border: 1px solid var(--accent-border);
   letter-spacing: 1px;
 }
 
 .hunt-meta {
-  padding: 1.25rem;
+  padding: 1.1rem 1.5rem 1.6rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -199,6 +179,7 @@ const progressPercent = computed(() =>
   margin: 0;
   font-size: 1.4rem;
   line-height: 1.2;
+  text-align: center;
   background: var(--gradient-gold);
   -webkit-background-clip: text;
   background-clip: text;
@@ -342,25 +323,6 @@ const progressPercent = computed(() =>
   }
 }
 
-/* Celebratory sparkles when bar hits 100% */
-.complete-sparkles {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  pointer-events: none;
-  z-index: 3;
-}
-
-.cs {
-  position: absolute;
-  font-size: 0.6rem;
-  color: var(--collected);
-  animation: sparkle-float 1.4s ease-out forwards;
-  animation-delay: var(--d, 0s);
-  opacity: 0;
-  filter: drop-shadow(0 0 4px rgba(52, 211, 153, 0.7));
-}
-
 .progress-shimmer {
   position: absolute;
   inset: 0;
@@ -423,11 +385,6 @@ const progressPercent = computed(() =>
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 1rem;
   padding-bottom: 1rem;
-  border-radius: 20px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
 }
 </style>

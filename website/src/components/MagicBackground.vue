@@ -6,6 +6,21 @@
       <div class="aurora a3"></div>
     </div>
 
+    <div class="embers">
+      <span
+        v-for="(ember, i) in embers"
+        :key="i"
+        class="ember"
+        :style="{
+          left: ember.x + '%',
+          '--size': ember.size + 'px',
+          '--drift': ember.drift + 'vw',
+          '--duration': ember.duration + 's',
+          '--phase': ember.phase + 's',
+        }"
+      ></span>
+    </div>
+
     <div class="motes">
       <span
         v-for="(rune, i) in motes"
@@ -124,6 +139,15 @@ function handleMoteIteration(index: number, event: AnimationEvent) {
 
   refreshMote(index, 0);
 }
+
+/* Sparks rising from a fire somewhere below the page */
+const embers = Array.from({ length: 16 }, () => ({
+  x: randomBetween(2, 98),
+  size: randomBetween(1.5, 3.5),
+  drift: randomBetween(-9, 9),
+  duration: randomBetween(14, 28),
+  phase: randomBetween(-28, 0),
+}));
 
 const motes = ref(
   shuffledRunes(runeChars)
@@ -250,6 +274,47 @@ const motes = ref(
   100% {
     transform: translate(-8vw, 3vh) scale(0.85);
     opacity: 0.15;
+  }
+}
+
+.ember {
+  position: absolute;
+  bottom: -2vh;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: var(--accent-bright);
+  box-shadow: 0 0 calc(var(--size) * 3) var(--accent);
+  opacity: 0;
+  animation: ember-rise var(--duration) linear var(--phase) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes ember-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  12% {
+    opacity: 0.75;
+  }
+  30% {
+    opacity: 0.3;
+    transform: translate3d(var(--drift), -26vh, 0);
+  }
+  45% {
+    opacity: 0.8;
+  }
+  62% {
+    opacity: 0.25;
+    transform: translate3d(calc(var(--drift) * -0.4), -54vh, 0);
+  }
+  75% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift), -88vh, 0);
   }
 }
 

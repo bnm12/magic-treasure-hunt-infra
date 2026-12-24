@@ -52,7 +52,7 @@ export function ownerNamePreset(length: number): OwnerNameFontPreset {
     return { max: 6.5, min: 2.1, spacing: "0em" };
   }
 
-  return { max: 5.8, min: 1.8, spacing: "-0.006em" };
+  return { max: 5.8, min: 1.1, spacing: "-0.006em" };
 }
 
 /**
