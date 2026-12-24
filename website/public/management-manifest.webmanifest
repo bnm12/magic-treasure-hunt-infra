@@ -1,14 +1,14 @@
 {
   "id": "management",
-  "name": "Tryllestav Management",
+  "name": "Tryllespor Management",
   "short_name": "Stav Admin",
-  "description": "Initialize wands and configure magic spots for Tryllestavsprojekt.",
+  "description": "Initialize wands and configure magic spots for Tryllespor.",
   "start_url": "./management/",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#0b0b1a",
-  "background_color": "#0b0b1a",
+  "theme_color": "#150b0b",
+  "background_color": "#150b0b",
   "icons": [
     {
       "src": "icon-192.png",

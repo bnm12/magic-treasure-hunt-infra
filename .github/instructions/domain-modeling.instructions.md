@@ -1,5 +1,5 @@
 ---
-description: "Use when working with Tryllestavsprojekt domain language or decisions."
+description: "Use when working with Tryllespor domain language or decisions."
 applyTo: "**"
 ---
 

@@ -1,5 +1,5 @@
 ---
-description: "Use when operating the Tryllestavsprojekt GitHub issue tracker."
+description: "Use when operating the Tryllespor GitHub issue tracker."
 applyTo: "**"
 ---
 

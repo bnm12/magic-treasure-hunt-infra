@@ -36,7 +36,7 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(5, 5, 15, 0.85);
+  background: rgba(var(--bg-rgb), 0.85);
   backdrop-filter: blur(12px);
   padding: 1.5rem;
 }
@@ -46,8 +46,8 @@ const emit = defineEmits<{
   width: 100%;
   text-align: center;
   padding: 2.5rem 2rem 2rem;
-  border-radius: 20px;
-  background: var(--surface);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
   border: 1px solid var(--accent-border);
   box-shadow:
     var(--glow-gold),
@@ -84,7 +84,7 @@ const emit = defineEmits<{
   width: 100%;
   padding: 0.85rem 1.5rem;
   border: none;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--gradient-gold);
   color: var(--bg);
   font-family: var(--font-display);

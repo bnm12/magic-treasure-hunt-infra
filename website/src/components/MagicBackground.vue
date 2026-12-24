@@ -6,6 +6,21 @@
       <div class="aurora a3"></div>
     </div>
 
+    <div class="embers">
+      <span
+        v-for="(ember, i) in embers"
+        :key="i"
+        class="ember"
+        :style="{
+          left: ember.x + '%',
+          '--size': ember.size + 'px',
+          '--drift': ember.drift + 'vw',
+          '--duration': ember.duration + 's',
+          '--phase': ember.phase + 's',
+        }"
+      ></span>
+    </div>
+
     <div class="motes">
       <span
         v-for="(rune, i) in motes"
@@ -34,7 +49,7 @@
           }"
           @animationiteration="handleMoteIteration(i, $event)"
         >
-          {{ rune.char }}
+          <svg viewBox="-1 -1 10 18"><path :d="runePath(rune.char)" /></svg>
         </span>
       </span>
     </div>
@@ -43,6 +58,7 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
+import { DECORATIVE_LETTERS, runePath } from "../utils/runes";
 
 type Mote = {
   id: number;
@@ -62,28 +78,7 @@ type Mote = {
   rotate: number;
 };
 
-const runeChars = [
-  "\u16A0",
-  "\u16A2",
-  "\u16A6",
-  "\u16B1",
-  "\u16B7",
-  "\u16B9",
-  "\u16BA",
-  "\u16C1",
-  "\u16C7",
-  "\u16C8",
-  "\u16CB",
-  "\u16CF",
-  "\u16D2",
-  "\u16D6",
-  "\u16DA",
-  "\u16DE",
-  "\u16DF",
-  "\u16E0",
-  "\u16E3",
-  "\u16E6",
-];
+const runeChars: string[] = [...DECORATIVE_LETTERS];
 
 function randomBetween(a: number, b: number) {
   return a + Math.random() * (b - a);
@@ -145,6 +140,15 @@ function handleMoteIteration(index: number, event: AnimationEvent) {
   refreshMote(index, 0);
 }
 
+/* Sparks rising from a fire somewhere below the page */
+const embers = Array.from({ length: 16 }, () => ({
+  x: randomBetween(2, 98),
+  size: randomBetween(1.5, 3.5),
+  drift: randomBetween(-9, 9),
+  duration: randomBetween(14, 28),
+  phase: randomBetween(-28, 0),
+}));
+
 const motes = ref(
   shuffledRunes(runeChars)
     .slice(0, 10)
@@ -161,9 +165,9 @@ const motes = ref(
   pointer-events: none;
   background: radial-gradient(
     ellipse at 50% 0%,
-    #1a1040 0%,
-    #0b0b1a 60%,
-    #050510 100%
+    var(--bg-glow) 0%,
+    var(--bg) 60%,
+    var(--bg-deep) 100%
   );
 }
 
@@ -188,9 +192,9 @@ const motes = ref(
   opacity: 0.38;
   background: radial-gradient(
     ellipse closest-side,
-    rgba(155, 109, 255, 0.34) 0%,
-    rgba(165, 125, 255, 0.16) 40%,
-    rgba(180, 150, 255, 0.05) 70%,
+    rgba(var(--accent2-rgb), 0.34) 0%,
+    rgba(var(--accent2-rgb), 0.16) 40%,
+    rgba(var(--accent2-rgb), 0.05) 70%,
     transparent 100%
   );
   animation: aurora-drift-1 25s ease-in-out infinite alternate;
@@ -204,9 +208,9 @@ const motes = ref(
   opacity: 0.32;
   background: radial-gradient(
     ellipse closest-side,
-    rgba(212, 168, 67, 0.28) 0%,
-    rgba(212, 168, 67, 0.12) 40%,
-    rgba(180, 150, 255, 0.04) 70%,
+    rgba(var(--accent-rgb), 0.28) 0%,
+    rgba(var(--accent-rgb), 0.12) 40%,
+    rgba(var(--accent2-rgb), 0.04) 70%,
     transparent 100%
   );
   animation: aurora-drift-2 30s ease-in-out infinite alternate;
@@ -220,9 +224,9 @@ const motes = ref(
   opacity: 0.28;
   background: radial-gradient(
     ellipse closest-side,
-    rgba(110, 90, 200, 0.28) 0%,
-    rgba(130, 110, 220, 0.12) 40%,
-    rgba(180, 150, 255, 0.04) 70%,
+    rgba(var(--accent2-rgb), 0.28) 0%,
+    rgba(var(--accent2-rgb), 0.12) 40%,
+    rgba(var(--accent2-rgb), 0.04) 70%,
     transparent 100%
   );
   animation: aurora-drift-3 22s ease-in-out infinite alternate;
@@ -273,6 +277,47 @@ const motes = ref(
   }
 }
 
+.ember {
+  position: absolute;
+  bottom: -2vh;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: var(--accent-bright);
+  box-shadow: 0 0 calc(var(--size) * 3) var(--accent);
+  opacity: 0;
+  animation: ember-rise var(--duration) linear var(--phase) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes ember-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  12% {
+    opacity: 0.75;
+  }
+  30% {
+    opacity: 0.3;
+    transform: translate3d(var(--drift), -26vh, 0);
+  }
+  45% {
+    opacity: 0.8;
+  }
+  62% {
+    opacity: 0.25;
+    transform: translate3d(calc(var(--drift) * -0.4), -54vh, 0);
+  }
+  75% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift), -88vh, 0);
+  }
+}
+
 .motes {
   position: absolute;
   inset: 0;
@@ -288,18 +333,22 @@ const motes = ref(
 
 .mote {
   display: block;
-  font-family: var(--heading);
-  font-size: clamp(2.25rem, 4vw, 3.4rem);
-  line-height: 1;
   color: var(--mote-color-a);
   opacity: 0;
-  text-shadow:
-    0 0 8px var(--mote-glow-soft),
-    0 0 18px var(--mote-glow-main);
   animation: glyph-drift var(--mote-duration, 56s)
     cubic-bezier(0.38, 0.04, 0.18, 1) infinite both;
   animation-delay: var(--phase, 0s);
   will-change: transform, opacity;
+}
+
+.mote svg {
+  display: block;
+  height: clamp(2rem, 3.6vw, 3rem);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 @keyframes glyph-drift {

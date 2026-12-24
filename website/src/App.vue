@@ -24,6 +24,7 @@
           v-if="currentPage === 'hunt'"
           key="hunt"
           :hero-icon="IconSeeking"
+          hero-brand
           :hero-eyebrow="t('hunt.eyebrow')"
           :hero-title="t('hunt.title')"
           :hero-copy="t('hunt.copy')"
@@ -166,11 +167,12 @@ const catalogWarningVisible = computed(
 );
 
 // Wand reveal animation
-const hasScannedWand = computed(
-  () =>
-    wandMetadata.value !== null || Object.keys(collectedSpots.value).length > 0,
+const wandContents = computed(() =>
+  wandMetadata.value !== null || Object.keys(collectedSpots.value).length > 0
+    ? JSON.stringify([wandMetadata.value, collectedSpots.value])
+    : null,
 );
-const { scanRevealActive, showScannedView } = useWandReveal(hasScannedWand);
+const { scanRevealActive, showScannedView } = useWandReveal(wandContents);
 
 // Year selection
 const {

@@ -12,11 +12,11 @@
           {{ t('configure_page.connect_instruction') }}
         </p>
         <div class="connect-buttons">
-          <button @click="connectSerial" class="primary-btn">
-            🔌 {{ t('configure_page.connect_usb') }}
+          <button @click="connectSerial" class="counter primary-btn">
+            {{ t('configure_page.connect_usb') }}
           </button>
-          <button @click="connectBluetooth" class="primary-btn bluetooth-btn">
-            📡 {{ t('configure_page.connect_bluetooth') }}
+          <button @click="connectBluetooth" class="counter primary-btn">
+            {{ t('configure_page.connect_bluetooth') }}
           </button>
         </div>
       </div>
@@ -251,11 +251,6 @@ watch(receivedText, () => {
   gap: 1rem;
 }
 
-.bluetooth-btn {
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-  color: white;
-}
-
 .status-bar {
   display: flex;
   justify-content: space-between;
@@ -268,7 +263,7 @@ watch(receivedText, () => {
   font-weight: 700;
   text-transform: uppercase;
   padding: 0.25rem 0.75rem;
-  border-radius: 20px;
+  border-radius: 4px;
 }
 
 .status-indicator.connected {
@@ -295,6 +290,10 @@ watch(receivedText, () => {
 
 .text-btn:hover {
   opacity: 1;
+}
+
+.terminal::after {
+  content: none;
 }
 
 .terminal {

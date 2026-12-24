@@ -177,7 +177,7 @@ const ACTIONS: ToyRecordActionDefinition[] = [
       {
         key: "organization",
         label: "Organization",
-        placeholder: "Tryllestavsprojekt",
+        placeholder: "Tryllespor",
         optional: true,
       },
       {
@@ -417,7 +417,7 @@ function buildCalendarInvite(fields: Record<string, string>): ArrayBuffer {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Tryllestavsprojekt//Toybox//EN",
+    "PRODID:-//Tryllespor//Toybox//EN",
     "BEGIN:VEVENT",
     `UID:${Date.now()}@tryllestavsprojekt`,
     `DTSTAMP:${stamp}`,

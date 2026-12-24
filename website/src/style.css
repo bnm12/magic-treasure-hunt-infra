@@ -11,39 +11,58 @@
 /* ─── Magical Theme Variables ─── */
 :root {
   /* Dark mystical palette (default) */
-  --bg: #0b0b1a;
-  --bg-surface: #111128;
-  --bg-card: rgba(22, 22, 50, 0.85);
-  --text: #b8b0c8;
+  --bg: #150b0b;
+  --bg-rgb: 21, 11, 11;
+  --bg-glow: #58202e;
+  --bg-deep: #0c0605;
+  --bg-surface: #25140f;
+  --card-rgb: 45, 26, 20;
+  --veil-rgb: 198, 146, 122;
+  --bg-card: rgba(var(--card-rgb), 0.85);
+  --text: #cdbeb4;
   --text-h: #e8dcc8;
-  --border: rgba(120, 90, 180, 0.2);
-  --code-bg: #16163a;
+  --border: rgba(var(--veil-rgb), 0.2);
+  --code-bg: #3b2320;
   --accent: #d4a843;
+  --accent-bright: #f0d078;
   --accent-rgb: 212, 168, 67;
   --accent-bg: rgba(212, 168, 67, 0.1);
   --accent-border: rgba(212, 168, 67, 0.35);
-  --accent2: #9b6dff;
-  --accent2-rgb: 155, 109, 255;
-  --accent2-bg: rgba(155, 109, 255, 0.1);
-  --accent2-border: rgba(155, 109, 255, 0.3);
+  --wood: #c08a55;
+  --accent2: #dd9f8a;
+  --accent2-rgb: 221, 159, 138;
+  --accent2-bg: rgba(var(--accent2-rgb), 0.1);
+  --accent2-border: rgba(var(--accent2-rgb), 0.3);
   --mote-color-a: rgba(212, 168, 67, 0.66);
-  --mote-glow-soft: rgba(240, 208, 120, 0.12);
-  --mote-glow-main: rgba(212, 168, 67, 0.24);
-  --social-bg: rgba(22, 22, 50, 0.6);
-  --shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(100, 60, 200, 0.1);
+  --social-bg: rgba(var(--card-rgb), 0.6);
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(var(--accent2-rgb), 0.1);
   --glow-gold:
     0 0 20px rgba(212, 168, 67, 0.3), 0 0 60px rgba(212, 168, 67, 0.1);
   --glow-purple:
-    0 0 20px rgba(155, 109, 255, 0.3), 0 0 60px rgba(155, 109, 255, 0.1);
+    0 0 20px rgba(var(--accent2-rgb), 0.3), 0 0 60px rgba(var(--accent2-rgb), 0.1);
   --glow-green: 0 0 15px rgba(34, 197, 94, 0.3);
   --gradient-magic: linear-gradient(
     135deg,
-    rgba(155, 109, 255, 0.15) 0%,
+    rgba(var(--accent2-rgb), 0.15) 0%,
     rgba(212, 168, 67, 0.1) 50%,
-    rgba(155, 109, 255, 0.05) 100%
+    rgba(var(--accent2-rgb), 0.05) 100%
   );
-  --gradient-gold: linear-gradient(135deg, #d4a843, #f0d078);
+  --gradient-gold: linear-gradient(
+    105deg,
+    #c2913a,
+    #e9c469 32%,
+    #fbe9b4 47%,
+    #e2b957 60%,
+    #c99a40
+  );
+  --glint: #fff4d2;
+  --radius: 8px;
+  --double-rule:
+    inset 0 0 0 3px rgba(var(--bg-rgb), 0.55),
+    inset 0 0 0 4px rgba(var(--accent-rgb), 0.22);
   --collected: #34d399;
+  --enamel: linear-gradient(150deg, #0f5a42, #083a2b);
+  --enamel-text: #a5f3d0;
   --collected-bg: rgba(52, 211, 153, 0.1);
   --danger: #f87171;
   --warning: #fbbf24;
@@ -120,7 +139,8 @@ p {
   align-items: center;
   gap: 0.5rem;
   padding: 0.7rem 1.5rem;
-  border-radius: 12px;
+  border-radius: 6px;
+  box-shadow: var(--double-rule);
   border: 1.5px solid var(--accent-border);
   background: var(--gradient-magic);
   color: var(--accent);
@@ -151,7 +171,7 @@ p {
 
 .btn-magic:hover {
   border-color: var(--accent);
-  box-shadow: var(--glow-gold);
+  box-shadow: var(--double-rule), var(--glow-gold);
   transform: translateY(-1px);
 }
 
@@ -193,7 +213,8 @@ p {
   align-items: center;
   gap: 0.5rem;
   padding: 0.7rem 1.5rem;
-  border-radius: 12px;
+  border-radius: 6px;
+  box-shadow: var(--double-rule);
   border: 1.5px solid var(--accent-border);
   background: var(--gradient-magic);
   color: var(--accent);
@@ -204,7 +225,7 @@ p {
 
 .counter:hover {
   border-color: var(--accent);
-  box-shadow: var(--glow-gold);
+  box-shadow: var(--double-rule), var(--glow-gold);
 }
 
 .counter:disabled {
@@ -366,9 +387,9 @@ code {
 .nfc-input {
   width: 100%;
   border: 1.5px solid var(--border);
-  background: rgba(11, 11, 26, 0.6);
+  background: rgba(var(--bg-rgb), 0.6);
   color: var(--text-h);
-  border-radius: 10px;
+  border-radius: 6px;
   padding: 0.75rem 1rem;
   font: 0.9rem/1.4 var(--sans);
   transition:
@@ -384,7 +405,7 @@ code {
 }
 
 .nfc-input::placeholder {
-  color: rgba(184, 176, 200, 0.4);
+  color: rgba(var(--veil-rgb), 0.55);
 }
 
 select.nfc-input {
@@ -528,11 +549,33 @@ select.nfc-input {
 
 /* ─── Glass Card Utility ─── */
 .glass-card {
+  position: relative;
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+}
+
+/* ─── Engraved frame ───
+   One drawing that fits any box. On an element of its own, or built into
+   every .glass-card. */
+.ornate-frame,
+.glass-card::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 26px solid transparent;
+  border-image: url("./assets/ornaments/frame.svg") 30 / 26px stretch;
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+.ornate-frame--grand {
+  inset: 6px;
+  border-width: 66px;
+  border-image: url("./assets/ornaments/frame-grand.svg") 80 / 66px stretch;
+  opacity: 0.9;
 }
 
 /* ─── Scrollbar ─── */

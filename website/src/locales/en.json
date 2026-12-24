@@ -6,8 +6,8 @@
     "toybox": "Toybox"
   },
   "hunt": {
-    "eyebrow": "Tryllestavsprojekt",
-    "title": "Magic Wand Companion",
+    "eyebrow": "A magic wand treasure hunt",
+    "title": "Tryllespor",
     "copy": "Tap your wand at a magic spot to collect it. Scan your wand here to see your progress and hints.",
     "empty_no_data": "No hunt data found on your wand yet. Visit a magic spot!",
     "empty_scanning": "Hold your wand close to begin your magical adventure!",
@@ -42,8 +42,8 @@
     "eyebrow": "Wand Workshop",
     "title": "Toybox",
     "copy": "Choose what your wand does when it is tapped. Your hunt progress is always kept.",
-    "install_title": "Install Companion",
-    "install_note": "Add the wand companion to your home screen as a standalone app when your browser supports installation.",
+    "install_title": "Install Tryllespor",
+    "install_note": "Add Tryllespor to your home screen as a standalone app when your browser supports installation.",
     "install_btn": "Install App",
     "action_title": "Default Tap Action",
     "action_note": "Choose what the wand does on a normal NFC tap. Treasure progress is always preserved when writing.",
@@ -113,7 +113,7 @@
           "name": { "label": "Name", "placeholder": "Luna Spellcaster" },
           "phone": { "label": "Phone", "placeholder": "+45 12 34 56 78" },
           "email": { "label": "Email", "placeholder": "luna@example.org" },
-          "organization": { "label": "Organization", "placeholder": "Tryllestavsprojekt" },
+          "organization": { "label": "Organization", "placeholder": "Tryllespor" },
           "url": { "label": "Website", "placeholder": "https://example.org" },
           "note": { "label": "Note", "placeholder": "Guardian contact for lost wand." }
         }

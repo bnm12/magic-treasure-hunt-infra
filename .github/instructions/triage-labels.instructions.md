@@ -1,5 +1,5 @@
 ---
-description: "Use when applying issue triage labels in Tryllestavsprojekt."
+description: "Use when applying issue triage labels in Tryllespor."
 applyTo: "**"
 ---
 

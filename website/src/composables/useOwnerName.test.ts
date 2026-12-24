@@ -10,7 +10,7 @@ import {
   validateOwnerName,
 } from "./useOwnerName";
 import { useNfcToast } from "./useNfcToast";
-import { useWandReveal } from "./useWandReveal";
+import { useWandReveal, WAND_REVEAL_MS } from "./useWandReveal";
 
 function flattenKeys(obj: Record<string, unknown>, prefix = ""): string[] {
   return Object.entries(obj)
@@ -112,7 +112,7 @@ describe("WandInfo single-pass font sizing", () => {
       minRem: preset.min,
       maxRem: preset.max,
     });
-    expect(size).toBe(12);
+    expect(size).toBe(preset.max);
   });
 
   it("scales Danish æøå and long names to fit within the container width", () => {
@@ -222,24 +222,50 @@ describe("useWandReveal", () => {
     vi.unstubAllGlobals();
   });
 
-  it("completes the 900ms reveal under normal motion", async () => {
+  it("completes the reveal under normal motion", async () => {
     vi.stubGlobal("window", {
       matchMedia: () => ({ matches: false }),
     });
     const scope = effectScope();
-    const hasWand = ref(false);
+    const wand = ref<string | null>(null);
     const { scanRevealActive, showScannedView } = scope.run(() =>
-      useWandReveal(hasWand),
+      useWandReveal(wand),
     )!;
 
-    hasWand.value = true;
+    wand.value = "Astrid";
     await nextTick();
     expect(scanRevealActive.value).toBe(true);
     expect(showScannedView.value).toBe(false);
 
-    vi.advanceTimersByTime(900);
+    vi.advanceTimersByTime(WAND_REVEAL_MS);
     expect(scanRevealActive.value).toBe(false);
     expect(showScannedView.value).toBe(true);
+    scope.stop();
+  });
+
+  it("plays again for a different wand but not for the same contents", async () => {
+    vi.stubGlobal("window", {
+      matchMedia: () => ({ matches: false }),
+    });
+    const scope = effectScope();
+    const wand = ref<string | null>("Astrid");
+    const { scanRevealActive, showScannedView } = scope.run(() =>
+      useWandReveal(wand),
+    )!;
+
+    wand.value = "Bo";
+    await nextTick();
+    vi.advanceTimersByTime(WAND_REVEAL_MS);
+    expect(showScannedView.value).toBe(true);
+
+    wand.value = "Bo";
+    await nextTick();
+    expect(scanRevealActive.value).toBe(false);
+
+    wand.value = "Astrid";
+    await nextTick();
+    expect(scanRevealActive.value).toBe(true);
+    expect(showScannedView.value).toBe(false);
     scope.stop();
   });
 
@@ -248,12 +274,12 @@ describe("useWandReveal", () => {
       matchMedia: () => ({ matches: true }),
     });
     const scope = effectScope();
-    const hasWand = ref(false);
+    const wand = ref<string | null>(null);
     const { scanRevealActive, showScannedView } = scope.run(() =>
-      useWandReveal(hasWand),
+      useWandReveal(wand),
     )!;
 
-    hasWand.value = true;
+    wand.value = "Astrid";
     await nextTick();
     expect(scanRevealActive.value).toBe(false);
     expect(showScannedView.value).toBe(true);

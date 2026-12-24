@@ -1,4 +1,4 @@
-# Tryllestavsprojekt glossary
+# Tryllespor glossary
 
 Use these terms across the website, firmware, operations, and documentation.
 

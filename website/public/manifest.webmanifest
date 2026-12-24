@@ -1,6 +1,6 @@
 {
-  "name": "Tryllestavsprojekt",
-  "short_name": "Tryllestav",
+  "name": "Tryllespor",
+  "short_name": "Tryllespor",
   "id": "main",
   "start_url": "./",
   "scope": "./",
@@ -8,8 +8,8 @@
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
   "lang": "en",
-  "background_color": "#0b0b1a",
-  "theme_color": "#0b0b1a",
+  "background_color": "#150b0b",
+  "theme_color": "#150b0b",
   "description": "Scan your wand, track your magical hunt progress, and manage wand data from your phone.",
   "categories": ["games", "education", "entertainment"],
   "icons": [
@@ -44,14 +44,14 @@
       "sizes": "1242x2688",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Magic Wand Companion on mobile"
+      "label": "Tryllespor on mobile"
     },
     {
       "src": "pwa/install-wide.png",
       "sizes": "1600x900",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "Magic Wand Companion app overview"
+      "label": "Tryllespor app overview"
     }
   ]
 }

@@ -6,21 +6,17 @@
       :class="{ writing: isWriting }"
       aria-live="polite"
     >
-      <span class="nfc-toast-icon" aria-hidden="true">
-        {{ isWriting ? "&#9998;" : "&#10024;" }}
-      </span>
+      <svg class="nfc-toast-icon" viewBox="-4 -4 8 8" aria-hidden="true">
+        <path :d="STAR_PATH" />
+      </svg>
       {{ status }}
-      <span v-if="!isWriting" class="toast-sparkles" aria-hidden="true">
-        <span class="ts" style="--sx: -18px; --sy: -28px; --d: 0s">&#10022;</span>
-        <span class="ts" style="--sx: 22px; --sy: -24px; --d: 0.1s">&#10038;</span>
-        <span class="ts" style="--sx: -10px; --sy: -36px; --d: 0.2s">&#10022;</span>
-        <span class="ts" style="--sx: 16px; --sy: -32px; --d: 0.15s">&#10047;</span>
-      </span>
     </div>
   </Transition>
 </template>
 
 <script setup lang="ts">
+import { STAR_PATH } from "./icons/wandShape";
+
 defineProps<{
   visible: boolean;
   isWriting: boolean;
@@ -36,8 +32,8 @@ defineProps<{
   transform: translateX(-50%);
   z-index: 200;
   padding: 0.5rem 1.25rem;
-  border-radius: 12px;
-  background: rgba(11, 11, 26, 0.92);
+  border-radius: 6px;
+  background: rgba(var(--bg-rgb), 0.92);
   backdrop-filter: blur(16px);
   border: 1px solid var(--accent-border);
   color: var(--accent);
@@ -46,7 +42,7 @@ defineProps<{
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  box-shadow: var(--glow-gold);
+  box-shadow: var(--double-rule), var(--glow-gold);
   pointer-events: none;
   white-space: nowrap;
 }
@@ -59,27 +55,13 @@ defineProps<{
 }
 
 .nfc-toast-icon {
-  font-size: 0.9rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  fill: currentColor;
 }
 
 .nfc-toast.writing .nfc-toast-icon {
   animation: sparkle-spin 1.5s linear infinite;
-}
-
-.toast-sparkles {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  pointer-events: none;
-}
-
-.ts {
-  position: absolute;
-  font-size: 0.65rem;
-  color: var(--accent);
-  animation: sparkle-float 0.7s ease-out forwards;
-  animation-delay: var(--d, 0s);
-  opacity: 0;
 }
 
 .nfc-toast-enter-active {

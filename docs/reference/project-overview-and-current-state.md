@@ -1,6 +1,6 @@
 # Project overview and current state
 
-Tryllestavsprojekt is an offline treasure hunt for children. A child finds a magic spot, taps a personal NFC wand at the spot box, and later scans the wand on the website to see progress and hints. Progress lives on the wand, so the hunt requires no central server or user accounts.
+Tryllespor is an offline treasure hunt for children. A child finds a magic spot, taps a personal NFC wand at the spot box, and later scans the wand on the website to see progress and hints. Progress lives on the wand, so the hunt requires no central server or user accounts.
 
 ## Goals, strengths, and scope
 

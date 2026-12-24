@@ -6,32 +6,23 @@
     stroke="currentColor"
     stroke-width="1.5"
     stroke-linecap="round"
-    stroke-linejoin="round"
     class="icon-svg"
   >
-    <!-- HP-style wand: tapered shaft with handle knob -->
-    <path d="M4 20 L15.5 8.5" stroke-width="2" />
-    <!-- Handle grip nub -->
-    <circle
-      cx="3.2"
-      cy="20.8"
-      r="1.4"
-      fill="currentColor"
-      stroke="currentColor"
-      stroke-width="0.5"
-    />
-    <!-- Tip sparkle trails -->
-    <path d="M17 7 L19 3" stroke-width="1" />
-    <path d="M17 7 L21 6" stroke-width="1" />
-    <path d="M17 7 L19.5 9.5" stroke-width="1" opacity="0.6" />
-    <!-- Sparkle star at tip -->
     <path
-      d="M18.5 3.5 L19 2 L19.5 3.5 L21 4 L19.5 4.5 L19 6 L18.5 4.5 L17 4 Z"
+      :d="WAND_PATH"
       fill="currentColor"
       stroke="none"
+      transform="translate(14 10) rotate(45)"
     />
+    <!-- The tip reaching a spot -->
+    <path d="M13.6 6.2A4.4 4.4 0 0 1 17.8 10.4" />
+    <path d="M13.8 2.6A8 8 0 0 1 21.4 10.2" opacity="0.6" />
   </svg>
 </template>
+
+<script setup lang="ts">
+import { WAND_PATH } from "./wandShape";
+</script>
 
 <style scoped>
 .icon-svg {

@@ -1,6 +1,14 @@
-# Tryllestavsprojekt
+# Tryllespor
 
-Tryllestavsprojekt is an offline treasure hunt for children. A child finds a magic spot, taps a personal NFC wand at the spot box, and later scans the wand on the website to see progress and hints. The wand holds the collected spots, so the core loop needs no central server.
+![Tryllespor: an offline treasure hunt for children](docs/images/readme-banner.png)
+
+Tryllespor is an offline treasure hunt for children. A child finds a magic spot, taps a personal NFC wand at the spot box, and later scans the wand on the website to see progress and hints. The wand holds the collected spots, so the core loop needs no central server.
+
+![The runes around the scan circle fly together and write the child's name](docs/images/readme-scan.webp)
+
+The website waits for a wand, greets its owner by name, and shows which spots are found and which hints are left.
+
+![The scan circle, a wand owner's nameplate, and collected spots](docs/images/readme-screens.png)
 
 ## Quick start
 

@@ -1,8 +1,9 @@
 <template>
-  <header class="page-hero" :class="{ compact }">
+  <header class="page-hero" :class="{ compact, 'page-hero--brand': brand }">
     <component :is="icon" class="page-hero__icon" :class="{ still: noSpin }" aria-hidden="true" />
     <p class="page-hero__eyebrow">{{ eyebrow }}</p>
     <h1 class="page-hero__title">{{ title }}</h1>
+    <OrnateRule class="page-hero__rule" />
     <p v-if="copy" class="page-hero__copy">{{ copy }}</p>
     <div v-if="showIndicator" class="page-hero__indicator" :class="{ active: indicatorActive }">
       <span class="page-hero__dot"></span>
@@ -13,6 +14,7 @@
 
 <script setup lang="ts">
 import type { Component } from "vue";
+import OrnateRule from "./OrnateRule.vue";
 
 defineProps<{
   icon: Component;
@@ -20,6 +22,8 @@ defineProps<{
   title: string;
   copy?: string;
   compact?: boolean;
+  /** The title is the project's name: show it as a wordmark. */
+  brand?: boolean;
   noSpin?: boolean;
   showIndicator?: boolean;
   indicatorActive?: boolean;
@@ -71,6 +75,17 @@ defineProps<{
   line-height: 1.15;
 }
 
+.page-hero--brand .page-hero__title {
+  font-size: 2.5rem;
+  line-height: 1.2;
+  margin-block: 0.1rem 0.35rem;
+}
+
+.page-hero__rule {
+  margin-bottom: 0.55rem;
+  opacity: 0.85;
+}
+
 .page-hero__copy {
   color: var(--text);
   font-size: 0.84rem;
@@ -85,8 +100,9 @@ defineProps<{
   gap: 0.4rem;
   margin-top: 0.8rem;
   padding: 0.28rem 0.7rem;
-  border-radius: 20px;
-  background: rgba(120, 90, 180, 0.1);
+  border-radius: 6px;
+  box-shadow: var(--double-rule);
+  background: rgba(var(--veil-rgb), 0.1);
   border: 1px solid var(--border);
   font-size: 0.68rem;
   font-weight: 600;

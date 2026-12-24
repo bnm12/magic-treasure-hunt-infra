@@ -13,20 +13,10 @@
       <div class="image-overlay"></div>
       <span class="spot-number">#{{ spotId }}</span>
       <span v-if="collected" class="collected-badge">
-        <span class="badge-rune" aria-hidden="true">&#10022;</span>
+        <svg class="badge-star" viewBox="-4 -4 8 8" aria-hidden="true">
+          <path :d="STAR_PATH" />
+        </svg>
         <span class="badge-label">{{ t('spot.collected') }}</span>
-        <!-- Sparkle particles -->
-        <span class="badge-sparkles" aria-hidden="true">
-          <span class="bs" style="--bx: -8px; --by: -10px; --bd: 0s"
-            >&#10038;</span
-          >
-          <span class="bs" style="--bx: 10px; --by: -14px; --bd: 0.2s"
-            >&#10047;</span
-          >
-          <span class="bs" style="--bx: 4px; --by: -8px; --bd: 0.35s"
-            >&#10022;</span
-          >
-        </span>
       </span>
       <span v-else class="undiscovered-badge">{{ t('spot.undiscovered') }}</span>
       <span v-if="!collected" class="locked-badge" aria-hidden="true">
@@ -99,12 +89,14 @@
         {{ collected ? spot.collectedText : spot.hint }}
       </p>
     </div>
+    <span class="ornate-frame" aria-hidden="true"></span>
   </article>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 import type { SpotDefinition } from "../utils/huntCatalog";
+import { STAR_PATH } from "./icons/wandShape";
 
 const { t } = useI18n();
 
@@ -129,7 +121,7 @@ defineProps<{
   overflow: hidden;
   background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius);
   position: relative;
   animation: reveal-up 0.4s ease backwards;
   transition:
@@ -139,7 +131,7 @@ defineProps<{
 }
 
 .spot-card.collected {
-  border-color: rgba(212, 168, 67, 0.3);
+  border-color: var(--accent-border);
   box-shadow:
     var(--shadow),
     0 0 20px rgba(212, 168, 67, 0.08),
@@ -150,7 +142,7 @@ defineProps<{
   content: "";
   position: absolute;
   inset: 0;
-  background: rgba(8, 8, 20, 0.42);
+  background: rgba(var(--bg-rgb), 0.42);
   pointer-events: none;
 }
 
@@ -158,7 +150,7 @@ defineProps<{
   transform: translateY(-2px);
   box-shadow:
     var(--shadow),
-    0 0 30px rgba(155, 109, 255, 0.1);
+    0 0 30px rgba(var(--accent2-rgb), 0.1);
 }
 
 .spot-card.collected:hover {
@@ -188,15 +180,15 @@ defineProps<{
 .image-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, transparent, rgba(11, 11, 26, 0.3));
+  background: linear-gradient(135deg, transparent, rgba(var(--bg-rgb), 0.3));
   pointer-events: none;
 }
 
 .spot-number {
   position: absolute;
-  bottom: 8px;
-  left: 8px;
-  background: rgba(11, 11, 26, 0.85);
+  bottom: 14px;
+  left: 14px;
+  background: rgba(var(--bg-rgb), 0.85);
   color: var(--accent);
   padding: 2px 8px;
   border-radius: 6px;
@@ -206,40 +198,37 @@ defineProps<{
   letter-spacing: 0.5px;
 }
 
+/* Green enamel in a gold setting */
 .collected-badge {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  background: linear-gradient(
-    135deg,
-    rgba(52, 211, 153, 0.85),
-    rgba(110, 231, 183, 0.85)
-  );
-  color: #fff;
-  padding: 3px 10px;
-  border-radius: 12px;
+  top: 14px;
+  right: 14px;
+  background: var(--enamel);
+  color: var(--enamel-text);
+  padding: 4px 9px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
   font-size: 0.65rem;
   font-weight: 700;
   display: flex;
   align-items: center;
   gap: 0.3rem;
   box-shadow:
-    0 0 8px rgba(52, 211, 153, 0.4),
-    0 0 20px rgba(52, 211, 153, 0.15);
+    0 0 0 2px rgba(var(--bg-rgb), 0.7),
+    0 0 14px rgba(52, 211, 153, 0.35);
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  overflow: visible;
 }
 
 .undiscovered-badge {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 14px;
+  right: 14px;
   z-index: 2;
   padding: 0.3rem 0.65rem;
-  border-radius: 999px;
+  border-radius: 4px;
   border: 1px solid rgba(var(--accent2-rgb), 0.28);
-  background: rgba(11, 11, 26, 0.88);
+  background: rgba(var(--bg-rgb), 0.88);
   color: rgba(232, 220, 200, 0.88);
   font-size: 0.62rem;
   font-weight: 700;
@@ -251,59 +240,14 @@ defineProps<{
     0 4px 12px rgba(0, 0, 0, 0.28);
 }
 
-.badge-rune {
-  font-size: 0.7rem;
-  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.6));
-  animation: badge-rune-spin 4s linear infinite;
-}
-
-@keyframes badge-rune-spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
+.badge-star {
+  width: 0.7rem;
+  height: 0.7rem;
+  fill: var(--accent-bright);
 }
 
 .badge-label {
   line-height: 1;
-}
-
-/* Floating sparks off the badge */
-.badge-sparkles {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.bs {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  font-size: 0.4rem;
-  color: rgba(255, 255, 255, 0.8);
-  animation: badge-spark 2.4s ease-in-out infinite;
-  animation-delay: var(--bd, 0s);
-  opacity: 0;
-}
-@keyframes badge-spark {
-  0%,
-  100% {
-    opacity: 0;
-    transform: translate(0, 0) scale(0.5);
-  }
-  40% {
-    opacity: 1;
-    transform: translate(var(--bx), var(--by)) scale(1);
-  }
-  80% {
-    opacity: 0;
-    transform: translate(var(--bx), calc(var(--by) - 6px)) scale(0.3);
-  }
-}
-
-.badge-icon {
-  font-size: 0.7rem;
 }
 
 .locked-badge {
@@ -363,7 +307,7 @@ defineProps<{
 
 .content {
   flex: 1;
-  padding: 0.9rem 1rem;
+  padding: 1.1rem 1.3rem;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -420,6 +364,10 @@ defineProps<{
   font-weight: 500;
 }
 
+.ornate-frame {
+  z-index: 1;
+}
+
 @media (max-width: 600px) {
   .spot-card {
     flex-direction: column;
@@ -432,7 +380,7 @@ defineProps<{
   }
 
   .content {
-    padding: 0.85rem;
+    padding: 0.95rem 1.2rem 1.25rem;
   }
 
   .locked-badge {
