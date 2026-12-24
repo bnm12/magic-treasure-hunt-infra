@@ -34,7 +34,7 @@
           }"
           @animationiteration="handleMoteIteration(i, $event)"
         >
-          {{ rune.char }}
+          <svg viewBox="-1 -1 10 18"><path :d="runePath(rune.char)" /></svg>
         </span>
       </span>
     </div>
@@ -43,6 +43,7 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
+import { DECORATIVE_LETTERS, runePath } from "../utils/runes";
 
 type Mote = {
   id: number;
@@ -62,28 +63,7 @@ type Mote = {
   rotate: number;
 };
 
-const runeChars = [
-  "\u16A0",
-  "\u16A2",
-  "\u16A6",
-  "\u16B1",
-  "\u16B7",
-  "\u16B9",
-  "\u16BA",
-  "\u16C1",
-  "\u16C7",
-  "\u16C8",
-  "\u16CB",
-  "\u16CF",
-  "\u16D2",
-  "\u16D6",
-  "\u16DA",
-  "\u16DE",
-  "\u16DF",
-  "\u16E0",
-  "\u16E3",
-  "\u16E6",
-];
+const runeChars: string[] = [...DECORATIVE_LETTERS];
 
 function randomBetween(a: number, b: number) {
   return a + Math.random() * (b - a);
@@ -161,9 +141,9 @@ const motes = ref(
   pointer-events: none;
   background: radial-gradient(
     ellipse at 50% 0%,
-    #1a1040 0%,
-    #0b0b1a 60%,
-    #050510 100%
+    var(--bg-glow) 0%,
+    var(--bg) 60%,
+    var(--bg-deep) 100%
   );
 }
 
@@ -188,9 +168,9 @@ const motes = ref(
   opacity: 0.38;
   background: radial-gradient(
     ellipse closest-side,
-    rgba(155, 109, 255, 0.34) 0%,
-    rgba(165, 125, 255, 0.16) 40%,
-    rgba(180, 150, 255, 0.05) 70%,
+    rgba(var(--accent2-rgb), 0.34) 0%,
+    rgba(var(--accent2-rgb), 0.16) 40%,
+    rgba(var(--accent2-rgb), 0.05) 70%,
     transparent 100%
   );
   animation: aurora-drift-1 25s ease-in-out infinite alternate;
@@ -204,9 +184,9 @@ const motes = ref(
   opacity: 0.32;
   background: radial-gradient(
     ellipse closest-side,
-    rgba(212, 168, 67, 0.28) 0%,
-    rgba(212, 168, 67, 0.12) 40%,
-    rgba(180, 150, 255, 0.04) 70%,
+    rgba(var(--accent-rgb), 0.28) 0%,
+    rgba(var(--accent-rgb), 0.12) 40%,
+    rgba(var(--accent2-rgb), 0.04) 70%,
     transparent 100%
   );
   animation: aurora-drift-2 30s ease-in-out infinite alternate;
@@ -220,9 +200,9 @@ const motes = ref(
   opacity: 0.28;
   background: radial-gradient(
     ellipse closest-side,
-    rgba(110, 90, 200, 0.28) 0%,
-    rgba(130, 110, 220, 0.12) 40%,
-    rgba(180, 150, 255, 0.04) 70%,
+    rgba(var(--accent2-rgb), 0.28) 0%,
+    rgba(var(--accent2-rgb), 0.12) 40%,
+    rgba(var(--accent2-rgb), 0.04) 70%,
     transparent 100%
   );
   animation: aurora-drift-3 22s ease-in-out infinite alternate;
@@ -288,18 +268,22 @@ const motes = ref(
 
 .mote {
   display: block;
-  font-family: var(--heading);
-  font-size: clamp(2.25rem, 4vw, 3.4rem);
-  line-height: 1;
   color: var(--mote-color-a);
   opacity: 0;
-  text-shadow:
-    0 0 8px var(--mote-glow-soft),
-    0 0 18px var(--mote-glow-main);
   animation: glyph-drift var(--mote-duration, 56s)
     cubic-bezier(0.38, 0.04, 0.18, 1) infinite both;
   animation-delay: var(--phase, 0s);
   will-change: transform, opacity;
+}
+
+.mote svg {
+  display: block;
+  height: clamp(2rem, 3.6vw, 3rem);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 @keyframes glyph-drift {

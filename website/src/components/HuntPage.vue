@@ -21,6 +21,7 @@
       <MagicScanCircle
         v-if="!showScannedView"
         :activated="scanRevealActive"
+        :name="scanRevealActive ? wandMetadata?.name : undefined"
       >
         <IconSeeking class="scan-circle__icon" aria-hidden="true" />
       </MagicScanCircle>
@@ -88,8 +89,8 @@ const emit = defineEmits<{
   display: block;
   margin-bottom: 1rem;
   animation: float 3s ease-in-out infinite;
-  filter: drop-shadow(0 0 3px rgba(11, 11, 26, 0.9))
-    drop-shadow(0 0 8px rgba(212, 168, 67, 0.25));
+  filter: drop-shadow(0 0 3px rgba(var(--bg-rgb), 0.9))
+    drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.25));
   position: relative;
   z-index: 2;
 }

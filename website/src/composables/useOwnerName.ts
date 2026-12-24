@@ -30,16 +30,16 @@ export interface OwnerNameFontPreset {
 
 export function ownerNamePreset(length: number): OwnerNameFontPreset {
   if (length <= 6) {
-    return { max: 12, min: 3.2, spacing: "0.01em" };
+    return { max: 8, min: 3.2, spacing: "0.01em" };
   }
   if (length <= 10) {
-    return { max: 10, min: 2.8, spacing: "0.008em" };
+    return { max: 7.5, min: 2.8, spacing: "0.008em" };
   }
   if (length <= 14) {
-    return { max: 8.5, min: 2.4, spacing: "0.004em" };
+    return { max: 7, min: 2.4, spacing: "0.004em" };
   }
   if (length <= 18) {
-    return { max: 7, min: 2.1, spacing: "0em" };
+    return { max: 6.5, min: 2.1, spacing: "0em" };
   }
 
   return { max: 5.8, min: 1.8, spacing: "-0.006em" };

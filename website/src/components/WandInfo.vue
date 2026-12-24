@@ -1,6 +1,9 @@
 <template>
   <Transition name="wand-appear">
     <div v-if="metadata" class="wand-info-card glass-card">
+      <div class="name-circle">
+        <MagicScanCircle settled :name="metadata.name" />
+      </div>
       <div class="ornament ornament-top-left" aria-hidden="true"></div>
       <div class="ornament ornament-top-right" aria-hidden="true"></div>
       <div class="ornament ornament-bottom-left" aria-hidden="true"></div>
@@ -62,6 +65,7 @@ import {
   computeFittedFontSizeRem,
   ownerNamePreset,
 } from "../composables/useOwnerName";
+import MagicScanCircle from "./MagicScanCircle.vue";
 
 const { t } = useI18n();
 
@@ -83,6 +87,16 @@ const fittedOwnerLetterSpacing = ref("0.015em");
 let currentFontSizeRem = INITIAL_FONT_SIZE_REM;
 let lastObservedWidth = 0;
 let ownerResizeObserver: ResizeObserver | null = null;
+
+/** The browser loads the script font only once a name uses it. */
+async function loadOwnerFont() {
+  if (!("fonts" in document)) return;
+  try {
+    await document.fonts.load('1rem "Magical"', props.metadata?.name);
+  } catch {
+    // The fallback font still gets fitted.
+  }
+}
 
 function fitOwnerName() {
   const ownerName = ownerNameRef.value;
@@ -125,6 +139,7 @@ const ownerNameStyle = computed(() => ({
 watch(
   () => props.metadata?.name,
   async () => {
+    await loadOwnerFont();
     await nextTick();
     fitOwnerName();
   },
@@ -139,10 +154,7 @@ function handleWindowResize() {
 }
 
 onMounted(async () => {
-  if ("fonts" in document) {
-    await document.fonts.ready;
-  }
-
+  await loadOwnerFont();
   await nextTick();
   lastObservedWidth = Math.round(ownerSectionRef.value?.clientWidth ?? 0);
   fitOwnerName();
@@ -186,7 +198,7 @@ onBeforeUnmount(() => {
   background: linear-gradient(
     135deg,
     rgba(212, 168, 67, 0.4),
-    rgba(155, 109, 255, 0.2),
+    rgba(var(--accent2-rgb), 0.2),
     rgba(212, 168, 67, 0.1)
   );
   mask:
@@ -298,14 +310,28 @@ onBeforeUnmount(() => {
   bottom: 0.2rem;
 }
 
+/* The child's own circle: their name in runes, behind their name */
+.name-circle {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  display: grid;
+  place-items: center;
+  opacity: 0.5;
+  mask: radial-gradient(ellipse at center, #0005 30%, #000 75%);
+}
+
 .wand-details {
+  position: relative;
+  text-align: center;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.18rem;
 }
 
 .owner-section {
-  margin-inline: -0.15rem;
+  padding-inline: 0.6rem;
 }
 
 .detail-label {
@@ -321,15 +347,17 @@ onBeforeUnmount(() => {
   font-family: var(--script);
   font-size: var(--owner-font-size, 4.5rem);
   display: flex;
+  align-items: center;
   justify-content: center;
   width: 100%;
+  min-height: 11rem;
   font-weight: 400;
   letter-spacing: var(--owner-letter-spacing, 0.015em);
   line-height: 1.04;
   white-space: nowrap;
   text-align: center;
   color: var(--text-h);
-  margin: -0.08rem 0 -0.52rem;
+  margin: 0;
   animation: owner-name-reveal 0.8s ease 0.2s both;
   background: var(--gradient-gold);
   -webkit-background-clip: text;
@@ -339,6 +367,8 @@ onBeforeUnmount(() => {
 
 .owner-name-text {
   display: inline-block;
+  /* the script swings past its own width; keep that inside the gold fill */
+  padding-inline: 0.14em;
 }
 
 .year-value {
@@ -376,11 +406,10 @@ onBeforeUnmount(() => {
 
   .wand-details {
     gap: 0.14rem;
-    text-align: center;
   }
 
-  .owner-section {
-    margin-inline: -0.1rem;
+  .owner-name {
+    min-height: 9rem;
   }
 
   .year-value {

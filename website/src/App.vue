@@ -166,11 +166,12 @@ const catalogWarningVisible = computed(
 );
 
 // Wand reveal animation
-const hasScannedWand = computed(
-  () =>
-    wandMetadata.value !== null || Object.keys(collectedSpots.value).length > 0,
+const wandContents = computed(() =>
+  wandMetadata.value !== null || Object.keys(collectedSpots.value).length > 0
+    ? JSON.stringify([wandMetadata.value, collectedSpots.value])
+    : null,
 );
-const { scanRevealActive, showScannedView } = useWandReveal(hasScannedWand);
+const { scanRevealActive, showScannedView } = useWandReveal(wandContents);
 
 // Year selection
 const {
