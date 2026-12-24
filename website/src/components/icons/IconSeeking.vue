@@ -2,52 +2,37 @@
   <svg
     xmlns="http://www.w3.org/2000/svg"
     viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.5"
-    stroke-linecap="round"
-    stroke-linejoin="round"
+    fill="currentColor"
     class="icon-svg"
   >
-    <!-- Compass / seeking circle -->
-    <circle cx="12" cy="12" r="9" stroke-width="1" opacity="0.4" />
-    <circle cx="12" cy="12" r="5" stroke-width="1" opacity="0.25" />
-    <!-- Crosshair lines -->
-    <line x1="12" y1="2.5" x2="12" y2="6" opacity="0.4" />
-    <line x1="12" y1="18" x2="12" y2="21.5" opacity="0.4" />
-    <line x1="2.5" y1="12" x2="6" y2="12" opacity="0.4" />
-    <line x1="18" y1="12" x2="21.5" y2="12" opacity="0.4" />
-    <!-- Wand (angled, pointing into center) -->
-    <path d="M5 19 L10.5 13.5" stroke-width="2" />
-    <circle
-      cx="4.3"
-      cy="19.7"
-      r="1.1"
-      fill="currentColor"
-      stroke="currentColor"
-      stroke-width="0.5"
-    />
-    <!-- NFC waves radiating from center -->
-    <path d="M13.5 10.5 Q15 9 16.5 10.5" stroke-width="1.2" fill="none" />
+    <!-- The wand itself; set --wand-wood to show it in its own colour -->
     <path
-      d="M14.5 9 Q16.5 7 18.5 9"
-      stroke-width="1"
-      fill="none"
-      opacity="0.5"
+      class="wand-wood"
+      :d="WAND_PATH"
+      transform="translate(15.6 8.4) rotate(45)"
     />
-    <!-- Sparkle at wand tip / center -->
-    <path
-      d="M11.3 11.3 L12 10 L12.7 11.3 L14 12 L12.7 12.7 L12 14 L11.3 12.7 L10 12 Z"
-      fill="currentColor"
-      stroke="none"
-    />
+    <!-- Star at the tip, with two sparks -->
+    <g class="wand-star">
+      <path :d="STAR_PATH" transform="translate(17.6 6.4) scale(1.15)" />
+      <path :d="STAR_PATH" transform="translate(10.6 4) scale(.4)" />
+      <path :d="STAR_PATH" transform="translate(20.6 13.6) scale(.36)" />
+    </g>
   </svg>
 </template>
+
+<script setup lang="ts">
+import { STAR_PATH, WAND_PATH } from "./wandShape";
+</script>
 
 <style scoped>
 .icon-svg {
   width: 1em;
   height: 1em;
   display: block;
+  overflow: visible;
+}
+
+.wand-wood {
+  fill: var(--wand-wood, currentColor);
 }
 </style>
