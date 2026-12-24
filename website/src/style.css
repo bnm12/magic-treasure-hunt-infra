@@ -11,26 +11,26 @@
 /* ─── Magical Theme Variables ─── */
 :root {
   /* Dark mystical palette (default) */
-  --bg: #140d09;
-  --bg-rgb: 20, 13, 9;
-  --bg-glow: #4d2c18;
-  --bg-deep: #0c0704;
-  --bg-surface: #23170f;
-  --card-rgb: 43, 28, 19;
-  --veil-rgb: 196, 152, 116;
+  --bg: #150b0b;
+  --bg-rgb: 21, 11, 11;
+  --bg-glow: #58202e;
+  --bg-deep: #0c0605;
+  --bg-surface: #25140f;
+  --card-rgb: 45, 26, 20;
+  --veil-rgb: 198, 146, 122;
   --bg-card: rgba(var(--card-rgb), 0.85);
-  --text: #cbbfb2;
+  --text: #cdbeb4;
   --text-h: #e8dcc8;
   --border: rgba(var(--veil-rgb), 0.2);
-  --code-bg: #38251a;
+  --code-bg: #3b2320;
   --accent: #d4a843;
   --accent-bright: #f0d078;
   --accent-rgb: 212, 168, 67;
   --accent-bg: rgba(212, 168, 67, 0.1);
   --accent-border: rgba(212, 168, 67, 0.35);
   --wood: #c08a55;
-  --accent2: #d9a27a;
-  --accent2-rgb: 217, 162, 122;
+  --accent2: #dd9f8a;
+  --accent2-rgb: 221, 159, 138;
   --accent2-bg: rgba(var(--accent2-rgb), 0.1);
   --accent2-border: rgba(var(--accent2-rgb), 0.3);
   --mote-color-a: rgba(212, 168, 67, 0.66);
