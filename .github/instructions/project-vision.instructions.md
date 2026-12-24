@@ -1,5 +1,5 @@
 ---
-description: "Use when planning, implementing, or reviewing changes in Tryllestavsprojekt."
+description: "Use when planning, implementing, or reviewing changes in Tryllespor."
 applyTo: "**"
 ---
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Tryllestavsprojekt turns a physical treasure hunt into a tangible experience where a child owns their progress. The wand holds collected spots across multiple hunt years and works as a general-purpose NFC object outside the event.
+Tryllespor turns a physical treasure hunt into a tangible experience where a child owns their progress. The wand holds collected spots across multiple hunt years and works as a general-purpose NFC object outside the event.
 
 ## User outcomes
 
