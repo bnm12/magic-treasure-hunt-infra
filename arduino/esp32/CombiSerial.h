@@ -6,6 +6,9 @@
 #include <BLEServer.h>
 #include <BLEUtils.h>
 #include <freertos/stream_buffer.h>
+#if defined(SOC_USB_SERIAL_JTAG_SUPPORTED)
+#include <hal/usb_serial_jtag_ll.h>
+#endif
 
 #include <atomic>
 #include <string.h>
@@ -32,6 +35,7 @@ class CombiSerialClass : public Print {
     // overlong lines intact through their terminator so LineBuffer recovers.
     Serial.setRxBufferSize(kSerialRxBufferSize);
     Serial.begin(baud);
+    serialTxCapacity_ = Serial.availableForWrite();
   }
 
   void initBLE(const char* deviceName = "NFC Config") {
@@ -230,9 +234,19 @@ class CombiSerialClass : public Print {
     if (txLen_ == 0) return;
     Serial.write(reinterpret_cast<const uint8_t*>(txLine_), txLen_);
     if (Serial) {
-      // ESP32-C3 HWCDC can leave bytes sitting in tx_ring_buf across ISR races
-      // until the next write; flush completed lines promptly when USB is active.
       Serial.flush();
+      // Work around an arduino-esp32 HWCDC::flush() race where a lost
+      // SERIAL_IN_EMPTY edge leaves bytes stranded in tx_ring_buf until the
+      // next write. Only kick the FIFO when bytes remain queued.
+      for (uint8_t retry = 0; retry < 3 && serialTxCapacity_ > 0 &&
+                              Serial.availableForWrite() < serialTxCapacity_;
+           ++retry) {
+#if defined(SOC_USB_SERIAL_JTAG_SUPPORTED)
+        usb_serial_jtag_ll_ena_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY);
+        usb_serial_jtag_ll_txfifo_flush();
+#endif
+        Serial.flush();
+      }
     }
     if (deviceConnected_.load(std::memory_order_acquire) &&
         txCharacteristic_ != nullptr) {
@@ -277,6 +291,7 @@ class CombiSerialClass : public Print {
 
   char txLine_[kTxLineCapacity] = {0};
   size_t txLen_ = 0;
+  int serialTxCapacity_ = 0;
 
   uint8_t bleRxStorage_[kBleRxCapacity] = {0};
   StaticStreamBuffer_t bleRxStruct_{};
