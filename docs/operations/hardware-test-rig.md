@@ -1,8 +1,8 @@
 # Hardware test rig
 
-Two boards and one tag that stay plugged in, so the spot box can be tested without anyone moving a wand. The spot box board runs the real firmware with a few test commands added. A second board, the test helper, prepares the tag and checks what the box wrote.
+Two boards and one tag that stay plugged in, so the spot box can be tested without anyone moving a wand. The spot box board stays as close to production firmware as possible — adding only RF field gating, lift simulation, signal checks, and restarts under `-DHUNT_TEST_RIG`. All tag writing, fixture seeding, and independent readback verification live on the second board, the test helper (D1 Mini + RC522).
 
-The rig runs the full 14-scenario suite and 64-spot soak tests on real boards, with the PN532 writing and the RC522 independently reading back every byte. If a weak RC522 module cannot complete EEPROM writes, the runner automatically falls back to preparing the tag through the spot box's test build while still verifying every read on the RC522.
+The rig runs the full 15-scenario suite and 64-spot soak tests on real boards, with the RC522 helper seeding and verifying every byte and the PN532 spot box exercising only its normal production collection path.
 
 ## Parts
 

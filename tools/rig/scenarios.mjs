@@ -39,6 +39,25 @@ async function assertUntouched(rig, before, message) {
   assert.equal(hex(memory), hex(before.memory), message);
 }
 
+/**
+ * Reads the tag via the RC522 right after a lifted write and verifies that
+ * every 4-byte page holds strictly either its original or its intended bytes.
+ */
+async function assertHalfWritten(rig, beforeMemory, expectedRecords, message) {
+  const { memory } = await rig.readTag();
+  const target = new Uint8Array(beforeMemory.length);
+  target.set(encodeTag(expectedRecords));
+  for (let offset = 0; offset < memory.length; offset += 4) {
+    const page = hex(memory.subarray(offset, offset + 4));
+    const orig = hex(beforeMemory.subarray(offset, offset + 4));
+    const dest = hex(target.subarray(offset, offset + 4));
+    assert.ok(
+      page === orig || page === dest,
+      `${message}: page ${4 + offset / 4} held ${page}, neither original ${orig} nor intended ${dest}`,
+    );
+  }
+}
+
 /** Every value from 0 to `last`, or an even selection when that takes too long. */
 function choose(last, limit) {
   if (last < limit) return Array.from({ length: last + 1 }, (_, value) => value);
@@ -196,14 +215,36 @@ export const scenarios = [
       const points = choose(complete.writes, liftPoints);
       for (const liftAfter of points) {
         const at = `lifted after write ${liftAfter} of ${complete.writes}`;
-        await rig.writeRecords(records);
+        const before = await rig.writeRecords(records);
         assert.equal((await rig.tap({ liftAfter })).outcome, "try again", at);
+        await assertHalfWritten(rig, before.memory, expected, `${at}, mid-write analysis`);
         assert.equal((await rig.tap()).outcome, "collected", `${at}, second tap`);
         await assertTag(rig, expected, `${at}, final wand`);
       }
       return `${points.length} of ${complete.writes + 1} lift points`;
     },
   })),
+  {
+    // If an external writer (such as a phone) edits the wand after a lifted
+    // write, the box must not clobber the newer Record 1 with stale recovery data.
+    name: "keeps newer content rewritten externally after an interrupted tap",
+    async run(rig) {
+      const initial = [url, meta, hunt(2025, 1, 2, 3)];
+      const edited = [contact(20), meta, hunt(2025, 1, 2, 3)];
+      await rig.configure({ year: YEAR, spot: 3 });
+      await rig.writeRecords(initial);
+      assert.equal((await rig.tap({ liftAfter: 1 })).outcome, "try again");
+
+      // RC522 acts as an external writer (phone) changing Record 1.
+      await rig.writeRecords(edited);
+      assert.equal((await rig.tap()).outcome, "collected");
+      await assertTag(
+        rig,
+        collected(edited, YEAR, 3),
+        "the externally updated Record 1 survives recovery",
+      );
+    },
+  },
   {
     // The box forgets an unfinished write when it loses power. The wand may
     // then need repair, but the box must never claim a spot it did not write.
