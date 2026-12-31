@@ -9,6 +9,8 @@ Read [docs/operations/hardware-test-rig.md](../../../docs/operations/hardware-te
 
 ## Working rules
 
+Keep all test-fixture writing, seeding, and independent verification on the RC522 test helper (`arduino/test-helper/`). Keep the spot box (`arduino/esp32/`) as close to production firmware as possible: `-DHUNT_TEST_RIG` should only gate the RF field (`present`/`away`), simulate mid-write wand lifts (`liftAfter`), report signal/write counts, and trigger config-forget/restarts — never add tag-seeding or custom write helpers to the spot box.
+
 Keep the two readers mutually exclusive. The spot box turns its RF field off with `test:away` before the test helper runs, and the test helper turns its antenna off after every command.
 
 Run `npm run rig -- restore` before using a spot box at an event. A `HUNT_TEST_RIG` build keeps its reader off until commanded, so never deploy it.
@@ -25,17 +27,17 @@ Complete every step below before running real hardware tests.
 2. Run `npm test` before flashing firmware changes. All website tests, native C++ tests, and simulated rig scenarios must pass first.
 3. Compile both ESP32 builds with `arduino-cli` using `--warnings default` before uploading, matching `.github/workflows/firmware.yml`. Zero new warnings may appear in repository code.
 4. Flash the changed board with `npm run rig -- flash box` or `npm run rig -- flash helper`.
-5. Run `npm run rig -- check`. Both readers must pass at 98 percent or higher on 50 reads before trusting test results. If the test helper sits slightly below 98 percent while the spot box sits at 100 percent, check [TROUBLESHOOTING.md](TROUBLESHOOTING.md) before moving hardware.
+5. Run `npm run rig -- check`. Both readers must pass at 98 percent or higher on 50 reads before trusting test results, and the helper should be able to seed/write and read back the registered test tag. If the test helper sits slightly below 98 percent while the spot box sits at 100 percent, check [TROUBLESHOOTING.md](TROUBLESHOOTING.md) before moving hardware.
 
 Done when both boards answer `hello`, `npm test` passes, and `npm run rig -- check` confirms signal strength on both readers.
 
 ## Running hardware verification
 
-1. Run `npm run rig -- test` for the standard 14-scenario hardware suite. Run `npm run rig -- test --thorough` after changing `SpotWriter` page write order or recovery logic so the rig lifts the wand after every single page write.
+1. Run `npm run rig -- test` for the standard 15-scenario hardware suite. Run `npm run rig -- test --thorough` after changing `SpotWriter` page write order or recovery logic so the rig lifts the wand after every single page write.
 2. Inspect `tools/rig/.local/last-run.log` immediately on any failure. The log records every timestamped line sent to and received from both boards. Diagnose from the exact log lines before changing code or moving boards.
 3. Run `npm run rig -- soak --rounds 2` after reliability or timing changes. Two rounds collect 128 consecutive spots across two full 64-spot hunts.
 
-Done when all 14 scenarios pass in `npm run rig -- test` and `npm run rig -- soak --rounds 2` finishes with 0 repeated taps.
+Done when all 15 scenarios pass in `npm run rig -- test` and `npm run rig -- soak --rounds 2` finishes with 0 repeated taps.
 
 ## Performance testing loop
 
@@ -48,7 +50,7 @@ Measure on real hardware before editing firmware. Simulator timings hide I2C tra
 2. Change one performance lever at a time. Typical levers on the spot box are I2C clock frequency, PN532 passive activation retries, redundant `TagPages::read` calls in `SpotWriter`, compiler optimization flags, and loop polling intervals.
 3. Verify the change on host tests first with `npm test` and both `arduino-cli` builds. Add or update a native C++ count assertion in `arduino/esp32/native/spot_writer_test.cpp` when reducing RF reads or writes.
 4. Flash the spot box with `npm run rig -- flash box` and re-run both `npm run rig -- test` and `npm run rig -- soak --rounds 2`.
-5. Compare the new numbers against the baseline. Keep a change only when all 14 hardware tests pass, soak completes with 0 repeated taps, and latency or responsiveness measurably improves without raising retries.
+5. Compare the new numbers against the baseline. Keep a change only when all 15 hardware tests pass, soak completes with 0 repeated taps, and latency or responsiveness measurably improves without raising retries.
 
 Current hardware reference baseline for this rig, measured on a LOLIN C3 Mini with a PN532 at 400 kHz I2C (direct I2C transport + NTAG21x `FAST_READ`) and an NTAG215 tag:
 
@@ -58,4 +60,4 @@ Current hardware reference baseline for this rig, measured on a LOLIN C3 Mini wi
 - 128-tap soak runs at 63 ms typical and 143 ms slowest with 0 repeated taps.
 - 10-spot hunt scenario finishes in about 8.6 s.
 
-Done when before-and-after measurements from `npm run rig -- test`, `npm run rig -- soak --rounds 2`, and `tools/rig/.local/last-run.log` prove the change is faster and passes all 14 hardware tests with 0 soak retries.
+Done when before-and-after measurements from `npm run rig -- test`, `npm run rig -- soak --rounds 2`, and `tools/rig/.local/last-run.log` prove the change is faster and passes all 15 hardware tests with 0 soak retries.

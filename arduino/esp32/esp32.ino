@@ -71,31 +71,6 @@ class TestRigReader : public TestRigBoard {
     }
     return good;
   }
-  bool writePages(const uint8_t expectedUid[7], uint8_t firstPage,
-                  const uint8_t* data, size_t length) override {
-    if (!nfcReader.isReady()) return false;
-    setField(true);
-    delay(6);
-    uint8_t uid[10];
-    uint8_t uidLength = 0;
-    if (!nfcReader.pollTarget(uid, &uidLength, 250) || uidLength != 7 ||
-        memcmp(uid, expectedUid, 7) != 0) {
-      return false;
-    }
-    uint8_t cc[16];
-    if (!nfcReader.read(3, cc) || cc[0] != 0xE1) return false;
-    const uint16_t capacity = static_cast<uint16_t>(cc[2]) * 8;
-    if (capacity == 0 || capacity > 888) return false;
-    const uint16_t endPage = 4 + capacity / 4;
-    if (firstPage < 4 || firstPage + (length / 4) > endPage) return false;
-    for (size_t offset = 0; offset < length; offset += 4) {
-      if (!nfcReader.write(static_cast<uint8_t>(firstPage + offset / 4),
-                           data + offset)) {
-        return false;
-      }
-    }
-    return true;
-  }
   void forgetConfig() override { spotConfig.forgetInMemory(); }
   void restart() override {
     Serial.flush();
